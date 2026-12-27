@@ -17,6 +17,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      # keep the same signing key between builds so updates install over the old app
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-1
       - run: gradle assembleDebug --no-daemon
       - run: cp app/build/outputs/apk/debug/app-debug.apk mortuary-shift.apk
       - run: gh release create "v${{ github.run_number }}" mortuary-shift.apk --title "شيفت المشرحة v${{ github.run_number }}" --notes "APK"

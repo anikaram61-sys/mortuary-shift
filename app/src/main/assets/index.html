@@ -33,14 +33,22 @@ button{font:inherit;color:#eee;background:#1b0b0c;border:1px solid var(--r);bord
 #lab{gap:8px}#labmain{display:flex;gap:14px;align-items:center;justify-content:center;width:100%;height:100%}#lv{position:static;height:auto;flex:none;width:min(42%,320px);aspect-ratio:1;border:2px solid #3a1a1a;border-radius:8px}
 #labside{flex:1;max-width:440px;display:flex;flex-direction:column;gap:10px;align-items:center}#labside .row button{font-size:13px;padding:6px 10px}#finding{min-height:64px;max-height:44vh;overflow:auto;touch-action:pan-y;line-height:1.6;font-size:13px;text-align:right;width:100%}#finding div{opacity:.6;padding:2px 0}#finding div.now{opacity:1;font-size:15px}
 #causes{display:none;flex-direction:column;gap:12px;align-items:center}button:disabled{opacity:.4}
+.ov,.ov button,.ov .row,.ov table{touch-action:pan-x pan-y}
+#opts,#rules,#book{justify-content:flex-start}#opts>*,#rules>*,#book>*{flex:none}
+#optlist .row{flex:none}#optX{position:fixed;top:10px;right:10px;width:44px;height:44px;padding:0;font-size:22px;border-radius:50%;background:var(--r);z-index:2}
+html[dir=ltr] #finding{text-align:left}
+#splash{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;transition:opacity .5s}#splash.gone{opacity:0;pointer-events:none}
+#bar{width:min(60%,320px);height:8px;border:1px solid var(--r);border-radius:6px;overflow:hidden;direction:ltr}#bar i{display:block;height:100%;width:100%;background:var(--r);transform-origin:left;animation:load 3s linear both}@keyframes load{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#loadt{font-size:13px;opacity:.6}#credit{font-size:18px;color:#fc8}
 </style></head><body>
 <div id="app"><div id="app"><canvas id="c"></canvas><div id="dread"></div>
 <div id="hud"><div id="info"></div><div id="msg"></div><div id="flash"></div><div id="arrow">▲</div><div id="joy"><div id="knob"></div></div>
 <button id="use"></button><button id="run">اركض</button><button id="lamp">المصباح</button><button id="pause">❚❚</button><div id="tools"><button id="bookb">السجل</button><button id="rulesb">القواعد</button></div></div>
+<div id="splash"><h1>شيفت المشرحة</h1><div id="bar"><i></i></div><p id="loadt">جاري التحميل...</p><p id="credit">أُنشئت بواسطة <b>كرم العاني</b></p></div>
 <div class="ov on" id="menu"><h1>شيفت المشرحة</h1><p>أنت الطبيب الشرعي لثلاث ليالٍ. حلّل أسباب الوفاة، واستقبل المودّعين...<br><b style="color:#f55">ومو كلهم ناس.</b></p><p style="font-size:13px;opacity:.7">سماعات، والموبايل بالعرض. اليسار للمشي واليمين للنظر.</p>
 <div class="row" id="diff"></div><div class="row" style="gap:12px"><button id="start">لعبة جديدة</button><button id="cont">متابعة</button><button id="optb">الخيارات</button></div></div>
 <div class="ov" id="warn"><h1 style="font-size:32px">تحذير</h1><p>صرخات عالية ومفاجئة، ومشاهد مقرفة ومرعبة، وموت وجثث، وأضواء وامضة.<br>لا ترفع الصوت للآخر في السماعات. ليست للصغار ولا لمن يتعب من الخوف.</p><div class="row"><button id="warnok">فهمت، ادخل</button><button id="warnx">رجوع</button></div></div>
-<div class="ov" id="opts"><p>الخيارات</p><div id="optlist" style="display:flex;flex-direction:column;gap:8px"></div><button id="optx">تم</button></div>
+<div class="ov" id="opts"><button id="optX" aria-label="close">✕</button><p>الخيارات</p><div id="optlist" style="display:flex;flex-direction:column;gap:8px"></div><button id="optx">تم</button></div>
 <div class="ov" id="talk"><canvas id="face" width="600" height="600"></canvas><div id="talkbox"><b id="who" style="color:#f77"></b><div id="line" style="line-height:1.8"></div><div class="row" id="choices"></div></div></div>
 <div class="ov" id="book"><p>سجل المشرحة</p><table><thead><tr><td>براد</td><td>الميت</td><td>أهله</td></tr></thead><tbody id="rows"></tbody></table><button id="bookx">إغلاق</button></div>
 <div class="ov" id="rules"><p>قواعد أبو سالم</p><div id="ruletext" style="max-width:560px"></div><button id="rulesx">إغلاق</button></div>
@@ -53,6 +61,7 @@ button{font:inherit;color:#eee;background:#1b0b0c;border:1px solid var(--r);bord
 <script>
 'use strict';
 const $=id=>document.getElementById(id),cv=$('c'),gl=cv.getContext('webgl',{antialias:true});
+const EN=(()=>{try{return JSON.parse(localStorage.getItem('mortuary')).lang==='en'}catch(e){return false}})(),tr=(a,e)=>EN?e:a;
 const S=3,HT=3.2;
 /* ====== night shift at the mortuary ====== */
 const MAP=["###############","#...#.....#...#","#.........#...#","#...#.........#","#...#.....#...#","##.####.####.##","#.............#","#####.....#####","#####.....#####","#######.#######","###.........###","###.........###","###.........###","###.........###","###############"];
@@ -60,32 +69,33 @@ const W=15,H=14,at=(x,z)=>(MAP[z]||'')[x]||'#',solid=(x,z)=>'#E'.includes(at(x,z
 const rects=[[18,23.7,27,24.3],[3,10.4,5.4,14.7],[8,3,9.4,4],[2.9,2.9,6.9,4.3],[35,7.3,37.4,9.7]];/* desk, office table, autopsy table */
 const lockers=[[3,4,1,1],[13,4,1,1],[1,6,-1,0],[13,6,1,0]].map(([x,z,dx,dz])=>{const c=centre([x,z]);return{cx:c[0],cz:c[1],x:c[0]+dx*1.1,z:c[1]+dz*1.1,yaw:Math.atan2(-dx,-dz)}});
 const lampPos=[[2,2],[7,2],[12,2],[3,6],[11,6],[7,8],[7,11]].map(c=>{const p=centre(c);return[p[0],HT-.3,p[1]]});
-const FEMALE=['ليلى الخطيب','هدى الشامي','رنا قاسم','أمل حداد','نوال درويش','سعاد البني','دلال كيلاني'];
-const NAMES=['سمير الحلبي','ليلى الخطيب','محمود العلي','هدى الشامي','يوسف النجار','رنا قاسم','خالد الدباغ','أمل حداد','عمر الساعاتي','نوال درويش','فادي مرعي','سعاد البني','ماهر عيسى','دلال كيلاني'];
-const PEOPLE=[['أحمد',0],['مريم',1],['حسن',0],['سلوى',1],['طارق',0],['ديما',1],['نبيل',0],['هالة',1],['وسيم',0],['رغد',1],['جميل',0],['عبير',1],['زياد',0],['ناديا',1],['إياد',0],['سحر',1]];
+const FEMALE=[tr('ليلى الخطيب','Layla Khatib'),tr('هدى الشامي','Huda Shami'),tr('رنا قاسم','Rana Qasim'),tr('أمل حداد','Amal Haddad'),tr('نوال درويش','Nawal Darwish'),tr('سعاد البني','Suad Banni'),tr('دلال كيلاني','Dalal Kilani')];
+const NAMES=[tr('سمير الحلبي','Samir Halabi'),tr('ليلى الخطيب','Layla Khatib'),tr('محمود العلي','Mahmoud Ali'),tr('هدى الشامي','Huda Shami'),tr('يوسف النجار','Yousef Najjar'),tr('رنا قاسم','Rana Qasim'),tr('خالد الدباغ','Khaled Dabbagh'),tr('أمل حداد','Amal Haddad'),tr('عمر الساعاتي','Omar Saati'),tr('نوال درويش','Nawal Darwish'),tr('فادي مرعي','Fadi Marei'),tr('سعاد البني','Suad Banni'),tr('ماهر عيسى','Maher Issa'),tr('دلال كيلاني','Dalal Kilani')];
+const PEOPLE=[[tr('أحمد','Ahmad'),0],[tr('مريم','Mariam'),1],[tr('حسن','Hasan'),0],[tr('سلوى','Salwa'),1],[tr('طارق','Tariq'),0],[tr('ديما','Dima'),1],[tr('نبيل','Nabil'),0],[tr('هالة','Hala'),1],[tr('وسيم','Wasim'),0],[tr('رغد','Raghad'),1],[tr('جميل','Jamil'),0],[tr('عبير','Abeer'),1],[tr('زياد','Ziad'),0],[tr('ناديا','Nadia'),1],[tr('إياد','Iyad'),0],[tr('سحر','Sahar'),1]];
 const SKIN=[[.86,.66,.52],[.74,.55,.42],[.92,.74,.6],[.62,.45,.34]],CLOTH=[[.16,.18,.26],[.3,.1,.1],[.12,.22,.16],[.3,.27,.22],[.09,.09,.1],[.22,.16,.28]];
-const DIFF={none:{n:'قصة بلا موت',strikes:99,hide:40,sp:.8},easy:{n:'سهل',strikes:5,hide:30,sp:.85},mid:{n:'متوسط',strikes:3,hide:22,sp:1},hard:{n:'صعب',strikes:2,hide:15,sp:1.2},max:{n:'مستحيل',strikes:1,hide:9,sp:1.4}};
+const DIFF={none:{n:tr('قصة بلا موت','Story (no death)'),strikes:99,hide:40,sp:.8},easy:{n:tr('سهل','Easy'),strikes:5,hide:30,sp:.85},mid:{n:tr('متوسط','Medium'),strikes:3,hide:22,sp:1},hard:{n:tr('صعب','Hard'),strikes:2,hide:15,sp:1.2},max:{n:tr('مستحيل','Impossible'),strikes:1,hide:9,sp:1.4}};
 const rint=n=>Math.random()*n|0,shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rint(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const fridgeX=n=>16.5+((n-1)%5)*3,fridgeY=n=>n<=5?1.25:.45;
 let D;
 /* ---- settings ---- */
-const O={voice:1,arrow:1,diff:'mid',res:2,music:.7,sfx:.9,sens:1,bright:1,vib:1,gross:1};
+const O={lang:'ar',voice:1,arrow:1,diff:'mid',res:2,music:.7,sfx:.9,sens:1,bright:1,vib:1,gross:1};
 try{Object.assign(O,JSON.parse(localStorage.getItem('mortuary')||'{}'))}catch(e){}
 if(!DIFF[O.diff])O.diff='mid';D=DIFF[O.diff];
 const save=()=>{try{localStorage.setItem('mortuary',JSON.stringify(O))}catch(e){}};
 function chooser(parent,label,key,list,after){const row=document.createElement('div');row.className='row';if(label){const t=document.createElement('span');t.textContent=label;row.appendChild(t)}
 for(const[v,name]of list){const b=document.createElement('button');b.textContent=name;b.dataset.v=v;b.className=O[key]===v?'sel':'';b.onclick=()=>{O[key]=v;for(const c of row.querySelectorAll('button'))c.className=c===b?'sel':'';save();after&&after()};row.appendChild(b)}parent.appendChild(row)}
-chooser($('diff'),'المستوى','diff',Object.entries(DIFF).map(([k,v])=>[k,v.n]),()=>D=DIFF[O.diff]);
+chooser($('diff'),tr('المستوى','Level'),'diff',Object.entries(DIFF).map(([k,v])=>[k,v.n]),()=>D=DIFF[O.diff]);
 const L=$('optlist');
-chooser(L,'الدقة','res',[[1,'عادية'],[2,'عالية'],[3,'فائقة']]);
-chooser(L,'الموسيقى','music',[[0,'إيقاف'],[.35,'هادئة'],[.7,'عادية'],[1.2,'قوية']],()=>mix());
-chooser(L,'الأصوات','sfx',[[0,'إيقاف'],[.45,'هادئة'],[.9,'عادية'],[1.3,'قوية']],()=>mix());
-chooser(L,'سرعة النظر','sens',[[.6,'بطيئة'],[1,'عادية'],[1.6,'سريعة']]);
-chooser(L,'الإضاءة','bright',[[.75,'مظلمة'],[1,'عادية'],[1.45,'أوضح']]);
-chooser(L,'الاهتزاز','vib',[[1,'تشغيل'],[0,'إيقاف']]);
-chooser(L,'مشاهد مقرفة','gross',[[1,'تشغيل'],[0,'إيقاف']]);
-chooser(L,'كلام مسموع','voice',[[1,'تشغيل'],[0,'إيقاف']]);
-chooser(L,'سهم الدلالة','arrow',[[1,'تشغيل'],[0,'إيقاف']]);
+chooser(L,'اللغة / Language','lang',[['ar','العربية'],['en','English']],()=>location.reload());L.lastChild.id='langrow';
+chooser(L,tr('الدقة','Resolution'),'res',[[1,tr('عادية','Normal')],[2,tr('عالية','High')],[3,tr('فائقة','Ultra')]]);
+chooser(L,tr('الموسيقى','Music'),'music',[[0,tr('إيقاف','Off')],[.35,tr('هادئة','Quiet')],[.7,tr('عادية','Normal')],[1.2,tr('قوية','Loud')]],()=>mix());
+chooser(L,tr('الأصوات','Sounds'),'sfx',[[0,tr('إيقاف','Off')],[.45,tr('هادئة','Quiet')],[.9,tr('عادية','Normal')],[1.3,tr('قوية','Loud')]],()=>mix());
+chooser(L,tr('سرعة النظر','Look speed'),'sens',[[.6,tr('بطيئة','Slow')],[1,tr('عادية','Normal')],[1.6,tr('سريعة','Fast')]]);
+chooser(L,tr('الإضاءة','Brightness'),'bright',[[.75,tr('مظلمة','Dark')],[1,tr('عادية','Normal')],[1.45,tr('أوضح','Brighter')]]);
+chooser(L,tr('الاهتزاز','Vibration'),'vib',[[1,tr('تشغيل','On')],[0,tr('إيقاف','Off')]]);
+chooser(L,tr('مشاهد مقرفة','Gore scenes'),'gross',[[1,tr('تشغيل','On')],[0,tr('إيقاف','Off')]]);
+chooser(L,tr('كلام مسموع','Spoken voices'),'voice',[[1,tr('تشغيل','On')],[0,tr('إيقاف','Off')]]);
+chooser(L,tr('سهم الدلالة','Guide arrow'),'arrow',[[1,tr('تشغيل','On')],[0,tr('إيقاف','Off')]]);
 const buzz=p=>{O.vib&&navigator.vibrate&&navigator.vibrate(p)};
 
 /* ---- textures: 4x4 atlas painted in code ---- */
@@ -284,8 +294,8 @@ ring:modal([[1150,.05,1],[1720,.04,.8],[2900,.03,.4]],.09,.3),thud:modal([[52,.0
 scrape:makeScrape(),thunder:makeThunder(),rain:makeRain(),meow:makeMeow()}}
 /* spoken lines, using the phone's own Arabic voice when it has one */
 function speak(html,v){const A=window.AndroidTTS;if(!O.voice||(!A&&!window.speechSynthesis)||!O.sfx)return;try{A||speechSynthesis.cancel();const t=html.replace(/<ol[\s\S]*<\/ol>/,'').replace(/<[^>]+>/g,' ').replace(/[«»…]/g,' ').slice(0,220).trim();if(!t||t==='...')return;
-const u=A?{}:new SpeechSynthesisUtterance(t),all=A?[]:speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith('ar'));u.lang='ar-SA';if(all.length)u.voice=all[v?(v.seed|0)%all.length:0];
-const cry=v&&v.mood==='cry';u.pitch=!v?1:v.anom==='grin'||v.mood==='scream'?.2:v.female?(cry?1.5:1.25):v.old?.55:.75+((v.seed|0)%5)*.05;u.rate=cry?.78:v&&v.mood==='angry'?1.15:.92;u.volume=Math.min(1,O.sfx);A?A.speak(t,u.pitch,u.rate,u.volume):speechSynthesis.speak(u)}catch(e){}}
+const u=A?{}:new SpeechSynthesisUtterance(t),all=A?[]:speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith(tr('ar','en')));u.lang=tr('ar-SA','en-US');if(all.length)u.voice=all[v?(v.seed|0)%all.length:0];
+const cry=v&&v.mood==='cry';u.pitch=!v?1:v.anom==='grin'||v.mood==='scream'?.2:v.female?(cry?1.5:1.25):v.old?.55:.75+((v.seed|0)%5)*.05;u.rate=cry?.78:v&&v.mood==='angry'?1.15:.92;u.volume=Math.min(1,O.sfx);A?A.speak(t,u.pitch,u.rate,u.volume,tr('ar','en')):speechSynthesis.speak(u)}catch(e){}}
 const hush=()=>{try{window.AndroidTTS&&AndroidTTS.stop();window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}};
 /* a broken music box over slow funeral drums */
 function music(){if(!ac||state!=='play'||!O.music)return;const t=ac.currentTime;if(t<nextNote)return;nextNote=t+.62;beat++;
@@ -424,22 +434,22 @@ let face=null,ceil=null;
 /* dialogue box: who speaks, what, and the choices; resolves with the chosen index */
 function talk(name,text,choices,v){const id=run;face=v||null;$('who').textContent=name;$('line').innerHTML=text;$('face').style.display=v?'block':'none';
 const box=$('choices');box.innerHTML='';state='talk';show('talk');sfx.beep();v&&v.mood!=='dead'&&v.mood!=='deadopen'&&speak(text,v);
-return new Promise(res=>(choices||['متابعة']).forEach((c,i)=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>{if(id!==run)return;hush();play();res(i)};box.appendChild(b)}))}
-const OWNER=Object.assign(looks('أبو سالم',false),{seed:4,skin:SKIN[1],hair:[.55,.54,.52],cloth:[.2,.2,.2],beard:true,stache:true,old:true,glasses:false,style:'bald',mood:'calm'});
-const boss=(text,c)=>talk('أبو سالم',text,c,OWNER);
+return new Promise(res=>(choices||[tr('متابعة','Continue')]).forEach((c,i)=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>{if(id!==run)return;hush();play();res(i)};box.appendChild(b)}))}
+const OWNER=Object.assign(looks(tr('أبو سالم','Abu Salem'),false),{seed:4,skin:SKIN[1],hair:[.55,.54,.52],cloth:[.2,.2,.2],beard:true,stache:true,old:true,glasses:false,style:'bald',mood:'calm'});
+const boss=(text,c)=>talk(tr('أبو سالم','Abu Salem'),text,c,OWNER);
 
 /* ---- the register ---- */
 function makeRegister(){const dead=shuffle(NAMES).slice(0,10);return dead.map((n,i)=>({drawer:i+1,name:n,family:shuffle(PEOPLE).slice(0,3).map(p=>p[0]),empty:i===6}))}
-function openBook(){const back=state;state='book';$('rows').innerHTML=register.map(r=>r.empty?`<tr><td>${r.drawer}</td><td colspan="2" style="color:#f55">مختوم. لا يُفتح.</td></tr>`:`<tr><td>${r.drawer}</td><td>${r.name}</td><td>${r.family.join('، ')}</td></tr>`).join('');show('book');$('bookx').onclick=()=>{state=back;show(back==='talk'?'talk':null)}}
-const RULES=['اسأل الزائر عن اسمه، ولازم يكون اسمه بلائحة أهل الميت بالسجل.','اسم الميت لازم يكون بالسجل. الغرباء بيغلطوا.','ما حدا من الأهل بيعرف رقم البراد. يلي بيقلك الرقم... كان جوّاه.','طلّع بوجهه: الأحياء بيرمشوا، وعيونهم فيها بياض، وجلدهم مو رمادي، وابتسامتهم طبيعية.','نفس الشخص ما بيزور مرتين بنفس الليلة.','البراد رقم ٧ ما بينفتح. أبداً. وإذا دق حدا من جوّا، ما بتفتح.','أنا ما برجع قبل آخر الشيفت. يلي بيجي بشكلي قبلها، مو أنا.'];
-const rulesHtml=()=>'<ol style="text-align:right;line-height:1.9;padding-right:22px">'+RULES.map(r=>'<li>'+r+'</li>').join('')+'</ol>';
+function openBook(){const back=state;state='book';$('rows').innerHTML=register.map(r=>r.empty?`<tr><td>${r.drawer}</td><td colspan="2" style="color:#f55">${tr('مختوم. لا يُفتح.','Sealed. Do not open.')}</td></tr>`:`<tr><td>${r.drawer}</td><td>${r.name}</td><td>${r.family.join(tr('، ',', '))}</td></tr>`).join('');show('book');$('bookx').onclick=()=>{state=back;show(back==='talk'?'talk':null)}}
+const RULES=[tr('اسأل الزائر عن اسمه، ولازم يكون اسمه بلائحة أهل الميت بالسجل.','Ask the visitor\'s name. It must be in the family list in the records.'),tr('اسم الميت لازم يكون بالسجل. الغرباء بيغلطوا.','The name of the dead must be in the records. Strangers make mistakes.'),tr('ما حدا من الأهل بيعرف رقم البراد. يلي بيقلك الرقم... كان جوّاه.','No family member knows the fridge number. Whoever tells you the number... has been inside it.'),tr('طلّع بوجهه: الأحياء بيرمشوا، وعيونهم فيها بياض، وجلدهم مو رمادي، وابتسامتهم طبيعية.','Watch the face: the living blink, their eyes have whites, their skin is not grey, their smile is normal.'),tr('نفس الشخص ما بيزور مرتين بنفس الليلة.','The same person never visits twice in one night.'),tr('البراد رقم ٧ ما بينفتح. أبداً. وإذا دق حدا من جوّا، ما بتفتح.','Fridge number 7 is never opened. Ever. If someone knocks from inside, you do not open.'),tr('أنا ما برجع قبل آخر الشيفت. يلي بيجي بشكلي قبلها، مو أنا.','I do not come back before the shift ends. Whoever comes looking like me before then is not me.')];
+const rulesHtml=()=>tr('<ol style="text-align:right;line-height:1.9;padding-right:22px">','<ol style="text-align:left;line-height:1.9;padding-left:22px">')+RULES.map(r=>'<li>'+r+'</li>').join('')+'</ol>';
 
 /* ---- visitors ---- */
 function makeVisitor(bad){const rec=any(register.filter(r=>!r.empty&&!seen.includes(r.drawer)));const kin=rec.family.map(n=>PEOPLE.find(p=>p[0]===n));let p=any(kin);
-const v={anom:bad||null,rec,name:p[0],claim:rec.name,how:any(['اتصلوا فيني من المشفى العصر.','جارنا خبّرني، وما قدرت استنى للصبح.','أخوه بعتلي رسالة.','كنت معه بالمشفى لآخر ساعة.'])};
+const v={anom:bad||null,rec,name:p[0],claim:rec.name,how:any([tr('اتصلوا فيني من المشفى العصر.','The hospital called me this afternoon.'),tr('جارنا خبّرني، وما قدرت استنى للصبح.','Our neighbour told me, I couldn\'t wait till morning.'),tr('أخوه بعتلي رسالة.','His brother sent me a message.'),tr('كنت معه بالمشفى لآخر ساعة.','I was with him at the hospital till the last hour.')])};
 if(bad==='stranger'){p=any(PEOPLE.filter(q=>!rec.family.includes(q[0])));v.name=p[0]}
 if(bad==='unknown')v.claim=any(NAMES.filter(n=>!register.some(r=>r.name===n)));
-if(bad==='number')v.how=`بعرف إنه بالبراد رقم ${rec.drawer}. افتحه بسرعة.`;
+if(bad==='number')v.how=tr(`بعرف إنه بالبراد رقم ${rec.drawer}. افتحه بسرعة.`,`I know he's in fridge number ${rec.drawer}. Open it, quickly.`);
 if(bad==='twice'){const old=any(seen);const r=register[old-1];v.rec=r;v.claim=r.name;v.name=r.family[0];p=PEOPLE.find(q=>q[0]===v.name)}
 Object.assign(v,looks(v.name,!!p[1]),{mood:bad?'nervous':'sad'});if(bad&&Math.random()<.5)v.mood='sad';return v}
 const VIS=['noblink','eyes','grin','grey'],DOC=['stranger','unknown','number'];
@@ -450,55 +460,55 @@ await until(()=>{const u=Math.min(1,(clock-t0)/d);v.x=from[0]+(to[0]-from[0])*u;
 const n=Math.floor((v.walk-w0)/Math.PI);if(n!==beat){beat=n;const q=Math.hypot(v.x-P.x,v.z-P.z);sfx.step(Math.max(.05,.45-q/60),Math.sin(Math.atan2(v.x-P.x,-(v.z-P.z))-P.yaw))}return u>=1})}
 const YARD=[22.5,39],DOOR=[22.5,26.4],DESK=[22.5,25.3],PREP=[34.5,11];
 
-async function strike(why){strikes++;allMistakes++;sfx.screech();flash('خطأ',.7);await wait(1.2);const left=D.strikes-strikes;
+async function strike(why){strikes++;allMistakes++;sfx.screech();flash(tr('خطأ','WRONG'),.7);await wait(1.2);const left=D.strikes-strikes;
 if(left<=0&&O.diff!=='none'){caught();throw Dead}
-await talk('الهاتف: أبو سالم',why+(O.diff==='none'?'':`<br><b style="color:#f55">باقي لك ${left} ${left===1?'غلطة':'أغلاط'} وبعدها ما فيني ساعدك.</b>`))}
+await talk(tr('الهاتف: أبو سالم','Phone: Abu Salem'),why+(O.diff==='none'?'':tr(`<br><b style="color:#f55">باقي لك ${left} ${left===1?'غلطة':'أغلاط'} وبعدها ما فيني ساعدك.</b>`,`<br><b style="color:#f55">${left} ${left===1?'mistake':'mistakes'} left, then I can't help you.</b>`)))}
 /* it got in: hide until it leaves */
-async function hunt(secs){power=false;black=1.5;sfx.screech();flash('اختبئ',1.2);goal('ادخل خزانة واثبت!');
+async function hunt(secs){power=false;black=1.5;sfx.screech();flash(tr('اختبئ','HIDE'),1.2);goal(tr('ادخل خزانة واثبت!','Get in a locker and stay still!'));
 M={x:visitor?visitor.x:PREP[0],z:visitor?visitor.z:PREP[1],yaw:0,path:[],walk:0,t:clock,stepT:0};visitor=null;const start=clock;let hidAt=0;
 await until(()=>{if(P.hid){if(!hidAt)hidAt=clock;return clock-hidAt>7}return clock-start>D.hide&&O.diff==='none'});
-M=null;power=true;sfx.bang(0);say('راحت خطواتها... ورجعت الكهربا. اطلع.',4);await wait(2)}
+M=null;power=true;sfx.bang(0);say(tr('راحت خطواتها... ورجعت الكهربا. اطلع.','Its footsteps faded... the power is back. Come out.'),4);await wait(2)}
 
-async function serve(v,arriveText){visitor=Object.assign(v,{walk:0,x:YARD[0],z:YARD[1],yaw:Math.PI});sfx.doorbell();goal('في حدا عالباب. روح لطاولة الاستقبال.');
-await walkVisitor(YARD,DOOR);await walkVisitor(DOOR,DESK);visitor.yaw=Math.PI;await spot(22.5,23,'احكي مع الزائر',2.6);goal('');
-let text=arriveText||any(['السلام عليكم... بدي شوف الميت قبل الدفن.','مسا الخير. اجيت ودّعه.','الله يخليك، بس نظرة أخيرة.']);
-for(;;){const c=await talk('زائر',text,['شو اسمك؟','مين جاي تشوف؟','كيف عرفت؟','السجل','اسمح','ارفض'],v);
-if(c===0)text=`اسمي ${v.name}.`;else if(c===1)text=`جاي شوف ${v.claim}.`;else if(c===2)text=v.how;
+async function serve(v,arriveText){visitor=Object.assign(v,{walk:0,x:YARD[0],z:YARD[1],yaw:Math.PI});sfx.doorbell();goal(tr('في حدا عالباب. روح لطاولة الاستقبال.','Someone is at the door. Go to the reception desk.'));
+await walkVisitor(YARD,DOOR);await walkVisitor(DOOR,DESK);visitor.yaw=Math.PI;await spot(22.5,23,tr('احكي مع الزائر','Talk to the visitor'),2.6);goal('');
+let text=arriveText||any([tr('السلام عليكم... بدي شوف الميت قبل الدفن.','Peace be upon you... I want to see the body before the burial.'),tr('مسا الخير. اجيت ودّعه.','Good evening. I came to say goodbye.'),tr('الله يخليك، بس نظرة أخيرة.','Please, just one last look.')]);
+for(;;){const c=await talk(tr('زائر','Visitor'),text,[tr('شو اسمك؟','What\'s your name?'),tr('مين جاي تشوف؟','Who are you here to see?'),tr('كيف عرفت؟','How did you find out?'),tr('السجل','Records'),tr('اسمح','Let in'),tr('ارفض','Refuse')],v);
+if(c===0)text=tr(`اسمي ${v.name}.`,`My name is ${v.name}.`);else if(c===1)text=tr(`جاي شوف ${v.claim}.`,`I came to see ${v.claim}.`);else if(c===2)text=v.how;
 else if(c===3){openBook();await until(()=>state!=='book')}
 else if(c===4||c===5){const allow=c===4,bad=!!v.anom;
-if(!allow){if(!bad){if(v.female){v.mood='cry';sob()}else v.mood='angry';await talk('زائر',v.female?'حرام عليك... خليني شوفه، بترجّاك.':'مين إنت لتمنعني؟! ما رح سامحك.',null,v);await walkVisitor(DESK,DOOR);visitor=null;await strike('رجّعت أهل الميت يبكوا عالباب! دقق منيح.')}
-else{await talk('زائر','...<b style="color:#f55">بتعرف؟ رح ارجعلك.</b>',null,Object.assign({},v,{anom:'grin',mood:'scream'}));sfx.growl();await walkVisitor(DESK,DOOR);visitor=null;sfx.bang(0);say('الباب تسكّر لحاله.',3)}return}
-if(bad){await talk('زائر','<b style="color:#f55">شكراً... إنك دعيتني.</b>',null,Object.assign({},v,{anom:'grin'}));await strike('دخّلت واحد منهم! '+({stranger:'اسمه ما كان من الأهل.',unknown:'الميت يلي سأل عنه مو بالسجل.',number:'كان بيعرف رقم البراد.',twice:'هاد الميت انزار من شوي.',boss:'أنا ما برجع قبل آخر الشيفت!'}[v.anom]||'وجهه ما كان وجه إنسان حي.'));await hunt();return}
-seen.push(v.rec.drawer);v.mood='calm';await talk('زائر',any(['الله يجزيك الخير.','تسلم إيدك يا ابني.','الله لا يفجعك بغالي.']),null,v);goal(`افتح براد ${v.rec.name} (شوف السجل)`);
+if(!allow){if(!bad){if(v.female){v.mood='cry';sob()}else v.mood='angry';await talk(tr('زائر','Visitor'),v.female?tr('حرام عليك... خليني شوفه، بترجّاك.','How can you... let me see him, I am begging you.'):tr('مين إنت لتمنعني؟! ما رح سامحك.','Who are you to stop me?! I\'ll never forgive you.'),null,v);await walkVisitor(DESK,DOOR);visitor=null;await strike(tr('رجّعت أهل الميت يبكوا عالباب! دقق منيح.','You sent the family away crying! Check carefully.'))}
+else{await talk(tr('زائر','Visitor'),tr('...<b style="color:#f55">بتعرف؟ رح ارجعلك.</b>','...<b style="color:#f55">You know what? I will come back for you.</b>'),null,Object.assign({},v,{anom:'grin',mood:'scream'}));sfx.growl();await walkVisitor(DESK,DOOR);visitor=null;sfx.bang(0);say(tr('الباب تسكّر لحاله.','The door shut by itself.'),3)}return}
+if(bad){await talk(tr('زائر','Visitor'),tr('<b style="color:#f55">شكراً... إنك دعيتني.</b>','<b style="color:#f55">Thank you... for inviting me.</b>'),null,Object.assign({},v,{anom:'grin'}));await strike(tr('دخّلت واحد منهم! ','You let one of THEM in! ')+({stranger:tr('اسمه ما كان من الأهل.','That name was not in the family.'),unknown:tr('الميت يلي سأل عنه مو بالسجل.','The dead one they asked for is not in the records.'),number:tr('كان بيعرف رقم البراد.','They knew the fridge number.'),twice:tr('هاد الميت انزار من شوي.','That body was already visited.'),boss:tr('أنا ما برجع قبل آخر الشيفت!','I never come back before the shift ends!')}[v.anom]||tr('وجهه ما كان وجه إنسان حي.','That was not a living face.')));await hunt();return}
+seen.push(v.rec.drawer);v.mood='calm';await talk(tr('زائر','Visitor'),any([tr('الله يجزيك الخير.','God reward you.'),tr('تسلم إيدك يا ابني.','Bless you, son.'),tr('الله لا يفجعك بغالي.','May you never lose someone dear.')]),null,v);goal(tr(`افتح براد ${v.rec.name} (شوف السجل)`,`Open ${v.rec.name}'s fridge (check the records)`));
 walkVisitor(DESK,[fridgeX(v.rec.drawer),7]).then(()=>{if(visitor)visitor.yaw=Math.PI}).catch(e=>{if(e!==Dead)throw e});
-const n=await chooseDrawer();if(n!==v.rec.drawer){await strike(n===7?'فتحت رقم سبعة؟! سكّره فوراً!':'فتحت البراد الغلط. شوف السجل!');goal('افتح البراد الصح');while(await chooseDrawer()!==v.rec.drawer)say('مو هاد.',2)}
-await wait(1.5);const body=deadLook(v.rec.name),bodyOf=`${v.rec.name} — براد ${v.rec.drawer}`;await talk(bodyOf,'<i>كشفت الغطا عن الوش.</i>',['غطّيه'],body);
-if(night>1&&Math.random()<.3){sfx.screech();await talk(bodyOf,'<b style="color:#f55">فتّح عيونه.</b>',['سكّر!'],Object.assign({},body,{mood:'deadopen'}))}
+const n=await chooseDrawer();if(n!==v.rec.drawer){await strike(n===7?tr('فتحت رقم سبعة؟! سكّره فوراً!','You opened number seven?! Shut it now!'):tr('فتحت البراد الغلط. شوف السجل!','Wrong fridge. Check the records!'));goal(tr('افتح البراد الصح','Open the right fridge'));while(await chooseDrawer()!==v.rec.drawer)say(tr('مو هاد.','Not that one.'),2)}
+await wait(1.5);const body=deadLook(v.rec.name),bodyOf=tr(`${v.rec.name} — براد ${v.rec.drawer}`,`${v.rec.name} — fridge ${v.rec.drawer}`);await talk(bodyOf,tr('<i>كشفت الغطا عن الوش.</i>','<i>You pulled the sheet off the face.</i>'),[tr('غطّيه','Cover it')],body);
+if(night>1&&Math.random()<.3){sfx.screech();await talk(bodyOf,tr('<b style="color:#f55">فتّح عيونه.</b>','<b style="color:#f55">Its eyes opened.</b>'),[tr('سكّر!','Shut it!')],Object.assign({},body,{mood:'deadopen'}))}
 v.mood=v.female||Math.random()<.25?'cry':'sad';if(v.mood==='cry')sob();await talk(v.name,mourn(v),null,v);if(v.female){sob();await wait(2)}
-if(night===3&&Math.random()<.35){sfx.knock();await wait(1.2);await talk('زائر','<b style="color:#f55">سمعته؟ عم يقلي ما يمشي لحاله.</b>',null,v)}
+if(night===3&&Math.random()<.35){sfx.knock();await wait(1.2);await talk(tr('زائر','Visitor'),tr('<b style="color:#f55">سمعته؟ عم يقلي ما يمشي لحاله.</b>','<b style="color:#f55">Did you hear? He is telling me not to leave alone.</b>'),null,v)}
 drawer=null;sfx.bang(0);await walkVisitor([visitor.x,visitor.z],[22.5,19.5]);await walkVisitor([22.5,19.5],DOOR);visitor=null;return}}}
-async function chooseDrawer(){await spot(fridgeX(3),5,'افتح براد',8);const id=run;state='pick';show('drawers');const n=await new Promise(res=>{$('dgrid').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(id===run){play();res(i+1)}})});
+async function chooseDrawer(){await spot(fridgeX(3),5,tr('افتح براد','Open a fridge'),8);const id=run;state='pick';show('drawers');const n=await new Promise(res=>{$('dgrid').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(id===run){play();res(i+1)}})});
 drawer={n,t:clock};sfx.drawer();if(n===7){black=2;sfx.screech()}return n}
 
 /* ---- chores and disturbances between visitors ---- */
 const chores={autopsy:()=>autopsy(false),alive:()=>autopsy(true),yard:()=>yard(),
-async temp(){goal('سجّل حرارة البرادات من الميزان آخر الممر الغربي.');await spot(4,19.5,'اقرأ الميزان');sfx.pick();say(night<2?'٤ درجات. تمام.':night===2?'١٢ درجة... في براد مفتوح؟':'٣٧ درجة. حرارة جسم حي.',5)},
-async power(){power=false;black=1;sfx.bang(0);goal('انقطعت الكهربا. القاطع بغرفة التحضير (الشرق).');await spot(40,4.5,'ارفع القاطع',2.2);power=true;sfx.bang(0);
-if(night>1){apparition={x:P.x-Math.sin(P.yaw)*2.5,z:P.z+Math.cos(P.yaw)*2.5,yaw:P.yaw,t:2.5};sfx.breath(1.5,0);await wait(1.2);flash('خلفك',.3);sfx.screech()}},
-async knock(){drawer=null;sfx.knock();await wait(1.5);sfx.knock();const c=await talk('...','دقّ من جوّا البرادات. وصوت ضعيف: «أنا عايش... افتحلي، برد كتير.»',['ما بفتح','افتح']);if(c){drawer={n:3,t:clock};sfx.screech();await strike('قلتلك ما تفتح مهما سمعت!');drawer=null}else{await wait(1);sfx.bang(0);say('الدق صار أقوى... وبعدها سكت.',4)}},
-async phone(){sfx.ring();goal('التلفون عم يرن بالمكتب.');await spot(5,5,'رد على التلفون',2.6);const c=await talk('صوت أبو سالم','«نسيت قلك... افتح البراد سبعة، فيه أوراق ضرورية. بسرعة يا ابني.»',['حاضر','القواعد بتقول لأ'],Object.assign({},OWNER,{anom:'eyes'}));
-if(!c){drawer={n:7,t:clock};sfx.drawer();black=2;await wait(1);await strike('أنا ما اتصلت فيك!');drawer=null;await hunt()}else{say('الخط ضحك... وتسكّر.',4);sfx.whisper(1)}},
-async body(){goal('الجثة يلي عالطاولة لازم تتغطى. روح لغرفة التحضير.');await spot(36,11,'غطّي الجثة',2.6);sfx.creak(0);if(night>1){await wait(1);flash('فتّحت عيونها',.5);sfx.screech()}else say('غطّيتها. إيدها كانت دافية شوي.',4)},
-async seven(){goal('');await wait(2);drawer={n:7,t:clock};sfx.drawer();sfx.breath(1.2,-1);goal('البراد سبعة انفتح لحاله. سكّره!');await spot(fridgeX(7),5,'سكّر براد ٧',2.4);drawer=null;sfx.bang(0);await wait(1);await hunt()}
+async temp(){goal(tr('سجّل حرارة البرادات من الميزان آخر الممر الغربي.','Record the fridge temperature at the end of the west corridor.'));await spot(4,19.5,tr('اقرأ الميزان','Read the gauge'));sfx.pick();say(night<2?tr('٤ درجات. تمام.','4 degrees. All good.'):night===2?tr('١٢ درجة... في براد مفتوح؟','12 degrees... is a fridge open?'):tr('٣٧ درجة. حرارة جسم حي.','37 degrees. A living body temperature.'),5)},
+async power(){power=false;black=1;sfx.bang(0);goal(tr('انقطعت الكهربا. القاطع بغرفة التحضير (الشرق).','Power cut. The breaker is in the prep room (east).'));await spot(40,4.5,tr('ارفع القاطع','Flip the breaker'),2.2);power=true;sfx.bang(0);
+if(night>1){apparition={x:P.x-Math.sin(P.yaw)*2.5,z:P.z+Math.cos(P.yaw)*2.5,yaw:P.yaw,t:2.5};sfx.breath(1.5,0);await wait(1.2);flash(tr('خلفك','BEHIND YOU'),.3);sfx.screech()}},
+async knock(){drawer=null;sfx.knock();await wait(1.5);sfx.knock();const c=await talk('...',tr('دقّ من جوّا البرادات. وصوت ضعيف: «أنا عايش... افتحلي، برد كتير.»','Knocking from inside the fridges. A weak voice: "I am alive... open, it is so cold."'),[tr('ما بفتح','I won\'t open'),tr('افتح','Open')]);if(c){drawer={n:3,t:clock};sfx.screech();await strike(tr('قلتلك ما تفتح مهما سمعت!','I told you never to open, whatever you hear!'));drawer=null}else{await wait(1);sfx.bang(0);say(tr('الدق صار أقوى... وبعدها سكت.','The knocking grew louder... then stopped.'),4)}},
+async phone(){sfx.ring();goal(tr('التلفون عم يرن بالمكتب.','The phone is ringing in the office.'));await spot(5,5,tr('رد على التلفون','Answer the phone'),2.6);const c=await talk(tr('صوت أبو سالم','Abu Salem\'s voice'),tr('«نسيت قلك... افتح البراد سبعة، فيه أوراق ضرورية. بسرعة يا ابني.»','"I forgot to tell you... open fridge seven, there are important papers. Hurry, son."'),[tr('حاضر','Okay'),tr('القواعد بتقول لأ','The rules say no')],Object.assign({},OWNER,{anom:'eyes'}));
+if(!c){drawer={n:7,t:clock};sfx.drawer();black=2;await wait(1);await strike(tr('أنا ما اتصلت فيك!','I never called you!'));drawer=null;await hunt()}else{say(tr('الخط ضحك... وتسكّر.','The line laughed... and went dead.'),4);sfx.whisper(1)}},
+async body(){goal(tr('الجثة يلي عالطاولة لازم تتغطى. روح لغرفة التحضير.','The body on the table must be covered. Go to the prep room.'));await spot(36,11,tr('غطّي الجثة','Cover the body'),2.6);sfx.creak(0);if(night>1){await wait(1);flash(tr('فتّحت عيونها','ITS EYES'),.5);sfx.screech()}else say(tr('غطّيتها. إيدها كانت دافية شوي.','You covered her. Her hand was a little warm.'),4)},
+async seven(){goal('');await wait(2);drawer={n:7,t:clock};sfx.drawer();sfx.breath(1.2,-1);goal(tr('البراد سبعة انفتح لحاله. سكّره!','Fridge seven opened by itself. Shut it!'));await spot(fridgeX(7),5,tr('سكّر براد ٧','Shut fridge 7'),2.4);drawer=null;sfx.bang(0);await wait(1);await hunt()}
 };
 async function events(list){for(const e of list){await wait(9+rint(8));await chores[e]();goal('')}}
 const EVENTS={1:[['temp'],['autopsy'],['yard'],[],['autopsy'],['knock']],2:[['knock'],['autopsy'],['power'],['phone'],['autopsy'],['yard'],['knock'],['autopsy']],3:[['seven'],['autopsy'],['phone'],['yard'],['autopsy'],['seven'],['knock'],['alive']]};
 
 /* ====== the small things that make the place alive ====== */
-const LINES={f:['يا ويلي... لسا مبارح كنا نشرب قهوة سوا.','قوم! قوم كرمالي، ما بقدر أرجع عالبيت لحالي.','وشه منوّر... كأنه عم يبتسملي.','ليش ما ردّيت على تلفوني يومها؟ ليش؟','خبّيتلك الأكلة يلي بتحبها بالبراد...','الولاد عم يسألوا عنك، شو بدي قلهم؟','إيديه باردين كتير... غطّوه منيح الله يخليكم.','سامحني على آخر كلمة قلتلك ياها.'],
-m:['كان يقلي: الرجال ما بيبكي... هلق شو أعمل؟','دينك برقبتي يا صاحبي، ما لحقت ردّه.','أنا يلي علّمته يسوق... يا ريتني ما علّمته.','الله يرحمك. بيتك رح يضل مفتوح.','ما صدقت الخبر لحتى شفت بعيوني.','وعدته زوره العيد الماضي... وما رحت.','مين بقي يلعب معي طاولة زهر؟','نام يا خيي... تعبت كتير بحياتك.']};
+const LINES={f:[tr('يا ويلي... لسا مبارح كنا نشرب قهوة سوا.','Oh God... just yesterday we were having coffee together.'),tr('قوم! قوم كرمالي، ما بقدر أرجع عالبيت لحالي.','Get up! Get up for me, I can\'t go home alone.'),tr('وشه منوّر... كأنه عم يبتسملي.','His face is glowing... as if he is smiling at me.'),tr('ليش ما ردّيت على تلفوني يومها؟ ليش؟','Why didn\'t you answer my call that day? Why?'),tr('خبّيتلك الأكلة يلي بتحبها بالبراد...','I saved your favourite food in the fridge...'),tr('الولاد عم يسألوا عنك، شو بدي قلهم؟','The kids are asking about you, what do I tell them?'),tr('إيديه باردين كتير... غطّوه منيح الله يخليكم.','His hands are so cold... cover him well, please.'),tr('سامحني على آخر كلمة قلتلك ياها.','Forgive me for the last thing I said to you.')],
+m:[tr('كان يقلي: الرجال ما بيبكي... هلق شو أعمل؟','He used to say men do not cry... what do I do now?'),tr('دينك برقبتي يا صاحبي، ما لحقت ردّه.','I owe you, my friend, I never got to repay it.'),tr('أنا يلي علّمته يسوق... يا ريتني ما علّمته.','I taught him to drive... I wish I never had.'),tr('الله يرحمك. بيتك رح يضل مفتوح.','God rest you. Your home will stay open.'),tr('ما صدقت الخبر لحتى شفت بعيوني.','I didn\'t believe it until I saw with my own eyes.'),tr('وعدته زوره العيد الماضي... وما رحت.','I promised to visit him last Eid... and I never went.'),tr('مين بقي يلعب معي طاولة زهر؟','Who will play backgammon with me now?'),tr('نام يا خيي... تعبت كتير بحياتك.','Sleep, brother... life tired you so much.')]};
 let lineBag={f:[],m:[]};
-const FOR_HER=['يمّا... مين بدو يدعيلي من بعدك؟','كانت تنطرني عالشباك كل يوم.','لسا ريحتها بالبيت.','وعدتها آخدها مشوار... وأجّلته.','كانت أحنّ وحدة علينا كلنا.','ضحكتها ما بتروح من بالي.','يا ريتني سمعت منها لما قالت إنها تعبانة.','الله يرحمك يا ست الكل.'];
+const FOR_HER=[tr('يمّا... مين بدو يدعيلي من بعدك؟','Mama... who will pray for me after you?'),tr('كانت تنطرني عالشباك كل يوم.','She waited for me at the window every day.'),tr('لسا ريحتها بالبيت.','Her scent is still in the house.'),tr('وعدتها آخدها مشوار... وأجّلته.','I promised to take her out... and I put it off.'),tr('كانت أحنّ وحدة علينا كلنا.','She was the kindest to all of us.'),tr('ضحكتها ما بتروح من بالي.','I can\'t get her laugh out of my head.'),tr('يا ريتني سمعت منها لما قالت إنها تعبانة.','I wish I had listened when she said she was tired.'),tr('الله يرحمك يا ست الكل.','God rest you, dearest of all.')];
 let herBag=[];
 function mourn(v){if(v.rec&&FEMALE.includes(v.rec.name)){if(!herBag.length)herBag=shuffle(FOR_HER);return herBag.pop()}const k=v.female?'f':'m';if(!lineBag[k].length)lineBag[k]=shuffle(LINES[k]);return lineBag[k].pop()}
 function makeSob(){const sr=ac.sampleRate,n=sr*3.2|0,src=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr,c=t%.62,on=c<.34?Math.pow(Math.sin(Math.PI*c/.34),.6):0,inh=c>.42&&c<.58?Math.sin(Math.PI*(c-.42)/.16):0;
@@ -518,7 +528,7 @@ function catMeshes(){const build=arch=>part2(o=>{ball(o,13,0,.24+arch*.1,0,.13,.
 for(const k of[-1,1]){limb(o,13,[.06*k,.47,.24],[.09*k,.57,.23],.04,.002,6);for(const z of[-.14,.14])limb(o,13,[.07*k,.22+arch*.08,z],[.075*k,0,z],.035,.028,6)}
 chain(o,13,[[0,.26,-.22],[0,.42+arch*.2,-.38],[0,.62+arch*.1,-.36]],[.035,.028+arch*.035,.012+arch*.04],6)});
 catBody=build(0);catArch=build(1);catEyes=part2(o=>{for(const k of[-1,1])ball(o,13,.04*k,.42,.335,.02,.016,.008,0,8,6)})}
-function catUpdate(dt){cat.hiss-=dt;const v=visitor;if(v&&v.anom&&!v.hissed&&Math.hypot(v.x-DESK[0],v.z-DESK[1])<.3){v.hissed=true;if(Math.random()<.65){cat.hiss=7;cat.x=20;cat.z=22.4;cat.yaw=.6;catHiss();say('مشمش نفش شعره وعم يفحّ...',4)}}
+function catUpdate(dt){cat.hiss-=dt;const v=visitor;if(v&&v.anom&&!v.hissed&&Math.hypot(v.x-DESK[0],v.z-DESK[1])<.3){v.hissed=true;if(Math.random()<.65){cat.hiss=7;cat.x=20;cat.z=22.4;cat.yaw=.6;catHiss();say(tr('مشمش نفش شعره وعم يفحّ...','Mishmish is bristling and hissing...'),4)}}
 if(cat.hiss>0)return;cat.wait-=dt;const dx=cat.tx-cat.x,dz=cat.tz-cat.z,d=Math.hypot(dx,dz);if(d>.15){cat.yaw=Math.atan2(dx,dz);const s=Math.min(d,1.1*dt);cat.x+=dx/d*s;cat.z+=dz/d*s}
 else if(cat.wait<0){cat.wait=8+rint(12);[cat.tx,cat.tz]=any([[19.5,22],[25,22],[16.5,19.5],[28,19.5],[22.5,17],[22.5,21.5]]);if(Math.random()<.3&&Math.hypot(P.x-cat.x,P.z-cat.z)<8)meow()}}
 /* radio and tea */
@@ -527,40 +537,40 @@ function radioTick(){if(!radio||!ac||clock<radioT)return;const tune=[294,311,370
 if(f){const v=Math.max(.02,.16-Math.hypot(P.x-5,P.z-3.5)*.004);tone('triangle',f,f*.995,.7,v);tone('sawtooth',f*2,f*2,.12,v*.15)}
 if(night>1&&Math.random()<.015){hiss(2500,.6,2,.25);say3d(any(whispers),1.2,0,.7,0,false,.4)}}
 const fixed=[
-{x:5,z:5.6,r:1.6,label:()=>radio?'طفّي الراديو':'شغّل الراديو',go:()=>{radio=!radio;hiss(3000,.8,.5,.3)}},
-{x:8.6,z:3.8,r:1.7,label:()=>'اعمل كاسة شاي',go:()=>{if(clock<teaT){say('لسا الكاسة بإيدك.',2);return}teaT=clock+60;hiss(5000,3,1.6,.12);say('شاي سخن بالميرمية... رجعتلك روحك. (ركض أطول لدقيقة)',5)}},
-{cat:true,r:1.5,label:()=>'داعب مشمش',go:()=>{meow();setTimeout(()=>tone('sawtooth',32,30,1.6,.25),500);say('مشمش عم يخرخر.',3)}}];
+{x:5,z:5.6,r:1.6,label:()=>radio?tr('طفّي الراديو','Turn off the radio'):tr('شغّل الراديو','Turn on the radio'),go:()=>{radio=!radio;hiss(3000,.8,.5,.3)}},
+{x:8.6,z:3.8,r:1.7,label:()=>tr('اعمل كاسة شاي','Make a cup of tea'),go:()=>{if(clock<teaT){say(tr('لسا الكاسة بإيدك.','You still have your cup.'),2);return}teaT=clock+60;hiss(5000,3,1.6,.12);say(tr('شاي سخن بالميرمية... رجعتلك روحك. (ركض أطول لدقيقة)','Hot sage tea... you feel alive again. (Run longer for a minute)'),5)}},
+{cat:true,r:1.5,label:()=>tr('داعب مشمش','Pet Mishmish'),go:()=>{meow();setTimeout(()=>tone('sawtooth',32,30,1.6,.25),500);say(tr('مشمش عم يخرخر.','Mishmish is purring.'),3)}}];
 function lampsMesh(){return part2(o=>{for(const[x,y,z]of lampPos)box(o,x-.8,HT-.07,z-.14,x+.8,HT-.005,z+.14,13)})}
 /* sleeping and the night report */
-async function sleep(){goal('خلص شغل الليلة. روح نام على التخت بالمكتب.');await spot(6.4,12.5,'نام عالتخت',2.6);goal('');$('fade').style.opacity=1;state='dream';show(null);$('hud').style.display='none';
-tone('sine',220,110,3,.15);await realWait(2.2);if(night===2){sfx.screech();$('fade').style.opacity=.2;flash('فيق!',.5);await realWait(.6);$('fade').style.opacity=1}else say3d(any(whispers),1.3,1,.8);await realWait(1.6);$('fade').style.opacity=0;state='play';$('hud').style.display='block'}
+async function sleep(){goal(tr('خلص شغل الليلة. روح نام على التخت بالمكتب.','Work is done for tonight. Go sleep on the office bed.'));await spot(6.4,12.5,tr('نام عالتخت','Sleep on the bed'),2.6);goal('');$('fade').style.opacity=1;state='dream';show(null);$('hud').style.display='none';
+tone('sine',220,110,3,.15);await realWait(2.2);if(night===2){sfx.screech();$('fade').style.opacity=.2;flash(tr('فيق!','WAKE UP!'),.5);await realWait(.6);$('fade').style.opacity=1}else say3d(any(whispers),1.3,1,.8);await realWait(1.6);$('fade').style.opacity=0;state='play';$('hud').style.display='block'}
 const realWait=s=>new Promise((res,rej)=>{const id=run;setTimeout(()=>id===run?res():rej(Dead),s*1000)});
 /* ====== outside the front door ====== */
 let doorShut=false;const outside=()=>P.z>30;
 async function yard(){const dust=[[13.5,34],[31,33.5],[17,38],[28,38.5],[22.5,35.5]];litter=dust.map(p=>p.slice());
-goal('خود المكنسة ونضّف قدّام المشرحة.');await spot(20,25.6,'خود المكنسة',2.4);sfx.pick();broom=true;
-for(let i=0;i<dust.length;i++){goal(`اطلع لبرّا ونضّف الساحة (${i}/${dust.length})`);
-const k=litter.reduce((b,p,j)=>Math.hypot(P.x-p[0],P.z-p[1])<Math.hypot(P.x-litter[b][0],P.z-litter[b][1])?j:b,0),p=litter[k];await spot(p[0],p[1],'كنّس',2.2);
+goal(tr('خود المكنسة ونضّف قدّام المشرحة.','Take the broom and sweep in front of the morgue.'));await spot(20,25.6,tr('خود المكنسة','Take the broom'),2.4);sfx.pick();broom=true;
+for(let i=0;i<dust.length;i++){goal(tr(`اطلع لبرّا ونضّف الساحة (${i}/${dust.length})`,`Go out and sweep the yard (${i}/${dust.length})`));
+const k=litter.reduce((b,p,j)=>Math.hypot(P.x-p[0],P.z-p[1])<Math.hypot(P.x-litter[b][0],P.z-litter[b][1])?j:b,0),p=litter[k];await spot(p[0],p[1],tr('كنّس','Sweep'),2.2);
 for(let j=0;j<3;j++){hiss(1800+j*300,.8,.35,.5);await wait(.45)}litter.splice(k,1);
-if(i===0){apparition={x:31.5,z:39,yaw:-2.4,t:night>1?3:1.6};await wait(1.2);say('في حدا واقف بآخر الساحة...',3)}
+if(i===0){apparition={x:31.5,z:39,yaw:-2.4,t:night>1?3:1.6};await wait(1.2);say(tr('في حدا واقف بآخر الساحة...','Someone is standing at the end of the yard...'),3)}
 if(i===1){sfx.knock();await wait(1);say3d(any(whispers),1.4,Math.random()<.5?-1:1,.8)}
-if(i===2){doorShut=true;sfx.knock();say3d(bank.scrape,.9,0,.6);lightning=.5;say3d(bank.thunder,1,0,1);await wait(1.5);flash('لا تلتفت',.5);say3d(any(breaths),1.6,1,.8)}
-if(i===3&&night>1){apparition={x:P.x-Math.sin(P.yaw)*2.2,z:P.z+Math.cos(P.yaw)*2.2,yaw:P.yaw,t:2.5};await wait(1.4);sfx.screech();flash('وراك',.4)}
+if(i===2){doorShut=true;sfx.knock();say3d(bank.scrape,.9,0,.6);lightning=.5;say3d(bank.thunder,1,0,1);await wait(1.5);flash(tr('لا تلتفت','DON\'T LOOK BACK'),.5);say3d(any(breaths),1.6,1,.8)}
+if(i===3&&night>1){apparition={x:P.x-Math.sin(P.yaw)*2.2,z:P.z+Math.cos(P.yaw)*2.2,yaw:P.yaw,t:2.5};await wait(1.4);sfx.screech();flash(tr('وراك','BEHIND YOU'),.4)}
 if(i===3&&night===1){meow();catHiss();await wait(.5);lightning=.4;apparition={x:13,z:39,yaw:2.4,t:1}}}
-goal('ارجع لجوّا بسرعة.');await wait(1.5);doorShut=false;say3d(bank.scrape,.9,0,.8);if(night>1){apparition={x:22.5,z:39.5,yaw:Math.PI,t:6};sfx.growl()}
-await until(()=>P.z<25);apparition=null;broom=false;litter=[];sfx.knock();say('سكّرت الباب... وشي خبط عليه من برّا.',4);await wait(.6);sfx.knock()}
+goal(tr('ارجع لجوّا بسرعة.','Get back inside, fast.'));await wait(1.5);doorShut=false;say3d(bank.scrape,.9,0,.8);if(night>1){apparition={x:22.5,z:39.5,yaw:Math.PI,t:6};sfx.growl()}
+await until(()=>P.z<25);apparition=null;broom=false;litter=[];sfx.knock();say(tr('سكّرت الباب... وشي خبط عليه من برّا.','You shut the door... something slammed into it from outside.'),4);await wait(.6);sfx.knock()}
 /* ====== forensic examination ====== */
 const CAUSES=[
-{id:'heart',n:'نوبة قلبية',face:'الشفايف مزرقّة والوجه شاحب رمادي. ما في أي أثر عنف.',hands:'أظافره مزرقّة. ما في جروح ولا حروق.',chest:'الصدر سليم من برّا. بالأشعة: شريان القلب مسدود.',head:'الجمجمة سليمة.',blood:'إنزيم القلب (تروبونين) عالي جداً. ما في سموم.'},
-{id:'drown',n:'الغرق',face:'رغوة بيضا ناعمة على التم والأنف. الشفايف زرقا.',hands:'جلد الأصابع مجعّد ومنفوخ، وتحت الأظافر رمل.',chest:'الرئتين مليانين مي.',head:'الشعر فيه طحلب. ما في كسور.',blood:'الدم مخفّف بالمي. ما في سموم.'},
-{id:'electric',n:'صعقة كهربائية',face:'الوجه متشنّج. ما في كدمات.',hands:'حرق صغير أسود الوسط على كف الإيد، وحوله جلد أبيض.',chest:'حرق صغير تاني جنب القلب من الطرف اليسار.',head:'الجمجمة سليمة.',blood:'أثر تلف بالعضلات. ما في سموم.'},
-{id:'co',n:'اختناق بغاز المدفأة (أول أكسيد الكربون)',face:'الخدود والشفايف لونها أحمر كرزي، كأنه عايش.',hands:'الأظافر زهرية فاقعة. ما في جروح.',chest:'ما في إصابات.',head:'الجمجمة سليمة.',blood:'كربوكسي هيموغلوبين ٦٠٪. مستوى قاتل.'},
-{id:'head',n:'ضربة على الرأس',face:'كدمة زرقا حوالين العين، ونقطة دم عند الأنف.',hands:'خدوش خفيفة على مفاصل الأصابع.',chest:'كم كدمة خفيفة.',head:'كسر بالجمجمة فوق الأذن، وتورّم كبير.',blood:'ما في سموم ولا أمراض.'},
-{id:'snake',n:'لدغة أفعى',face:'جفونه نازلة وفي نزف خفيف من اللثة.',hands:'ثقبين صغار متقاربين فوق الرسغ، وحولهم ورم بنفسجي.',chest:'ما في إصابات.',head:'الجمجمة سليمة.',blood:'الدم ما عم يتخثّر. فيه بروتينات سم.'},
-{id:'cold',n:'البرد الشديد',face:'رموشه عليها صقيع، وعلى خدوده بقع زهرية.',hands:'أطراف الأصابع زرقا ومتيبّسة.',chest:'بقع حمرا على الجلد. الرئتين سليمين.',head:'الجمجمة سليمة.',blood:'حرارة الجسم كانت تحت ٢٥ قبل الوفاة. ما في سموم.'},
+{id:'heart',n:tr('نوبة قلبية','Heart attack'),face:tr('الشفايف مزرقّة والوجه شاحب رمادي. ما في أي أثر عنف.','Bluish lips, pale grey face. No sign of violence.'),hands:tr('أظافره مزرقّة. ما في جروح ولا حروق.','Bluish nails. No wounds or burns.'),chest:tr('الصدر سليم من برّا. بالأشعة: شريان القلب مسدود.','Chest intact outside. X-ray: a heart artery is blocked.'),head:tr('الجمجمة سليمة.','Skull intact.'),blood:tr('إنزيم القلب (تروبونين) عالي جداً. ما في سموم.','Cardiac enzyme (troponin) very high. No poisons.')},
+{id:'drown',n:tr('الغرق','Drowning'),face:tr('رغوة بيضا ناعمة على التم والأنف. الشفايف زرقا.','Fine white foam at mouth and nose. Blue lips.'),hands:tr('جلد الأصابع مجعّد ومنفوخ، وتحت الأظافر رمل.','Wrinkled, swollen finger skin, sand under the nails.'),chest:tr('الرئتين مليانين مي.','Lungs full of water.'),head:tr('الشعر فيه طحلب. ما في كسور.','Algae in the hair. No fractures.'),blood:tr('الدم مخفّف بالمي. ما في سموم.','Blood diluted with water. No poisons.')},
+{id:'electric',n:tr('صعقة كهربائية','Electrocution'),face:tr('الوجه متشنّج. ما في كدمات.','Face contorted. No bruises.'),hands:tr('حرق صغير أسود الوسط على كف الإيد، وحوله جلد أبيض.','Small burn with a black centre on the palm, ringed by white skin.'),chest:tr('حرق صغير تاني جنب القلب من الطرف اليسار.','A second small burn near the heart, left side.'),head:tr('الجمجمة سليمة.','Skull intact.'),blood:tr('أثر تلف بالعضلات. ما في سموم.','Signs of muscle damage. No poisons.')},
+{id:'co',n:tr('اختناق بغاز المدفأة (أول أكسيد الكربون)','Heater gas poisoning (carbon monoxide)'),face:tr('الخدود والشفايف لونها أحمر كرزي، كأنه عايش.','Cheeks and lips cherry red, as if alive.'),hands:tr('الأظافر زهرية فاقعة. ما في جروح.','Bright pink nails. No wounds.'),chest:tr('ما في إصابات.','No injuries.'),head:tr('الجمجمة سليمة.','Skull intact.'),blood:tr('كربوكسي هيموغلوبين ٦٠٪. مستوى قاتل.','Carboxyhaemoglobin 60%. A lethal level.')},
+{id:'head',n:tr('ضربة على الرأس','Blow to the head'),face:tr('كدمة زرقا حوالين العين، ونقطة دم عند الأنف.','Blue bruise around the eye, a drop of blood at the nose.'),hands:tr('خدوش خفيفة على مفاصل الأصابع.','Light scratches on the knuckles.'),chest:tr('كم كدمة خفيفة.','A few light bruises.'),head:tr('كسر بالجمجمة فوق الأذن، وتورّم كبير.','Skull fracture above the ear, large swelling.'),blood:tr('ما في سموم ولا أمراض.','No poisons or disease.')},
+{id:'snake',n:tr('لدغة أفعى','Snake bite'),face:tr('جفونه نازلة وفي نزف خفيف من اللثة.','Drooping eyelids, slight bleeding from the gums.'),hands:tr('ثقبين صغار متقاربين فوق الرسغ، وحولهم ورم بنفسجي.','Two small punctures close together above the wrist, purple swelling around them.'),chest:tr('ما في إصابات.','No injuries.'),head:tr('الجمجمة سليمة.','Skull intact.'),blood:tr('الدم ما عم يتخثّر. فيه بروتينات سم.','Blood is not clotting. Venom proteins present.')},
+{id:'cold',n:tr('البرد الشديد','Extreme cold'),face:tr('رموشه عليها صقيع، وعلى خدوده بقع زهرية.','Frost on the lashes, pink patches on the cheeks.'),hands:tr('أطراف الأصابع زرقا ومتيبّسة.','Fingertips blue and stiff.'),chest:tr('بقع حمرا على الجلد. الرئتين سليمين.','Red patches on the skin. Lungs normal.'),head:tr('الجمجمة سليمة.','Skull intact.'),blood:tr('حرارة الجسم كانت تحت ٢٥ قبل الوفاة. ما في سموم.','Body temperature was below 25 before death. No poisons.')},
 ];
-const ALIVE={id:'alive',n:'ما في وفاة... هو لسا عايش',face:'وجهه دافي. جفونه عم ترجف.',hands:'أظافره طويلة كتير... وأطول من قبل شوي.',chest:'السماعة: قلب عم يدق. بطيء... دقّة كل عشر ثواني.',head:'شعره دافي. وعم تسمع همس من جوّا راسه.',blood:'الدم أسود وسخن، وعم يتحرّك بالأنبوب لحاله.'};
-const EXAMS=[['face','الوجه والعيون'],['hands','اليدين'],['chest','الصدر'],['head','الرأس'],['blood','تحليل الدم']];
+const ALIVE={id:'alive',n:tr('ما في وفاة... هو لسا عايش','No death... he is still alive'),face:tr('وجهه دافي. جفونه عم ترجف.','His face is warm. His eyelids tremble.'),hands:tr('أظافره طويلة كتير... وأطول من قبل شوي.','His nails are very long... longer than a moment ago.'),chest:tr('السماعة: قلب عم يدق. بطيء... دقّة كل عشر ثواني.','Stethoscope: a heart is beating. Slowly... once every ten seconds.'),head:tr('شعره دافي. وعم تسمع همس من جوّا راسه.','His hair is warm. You hear whispering from inside his head.'),blood:tr('الدم أسود وسخن، وعم يتحرّك بالأنبوب لحاله.','The blood is black and hot, and it moves in the tube by itself.')};
+const EXAMS=[['face',tr('الوجه والعيون','Face & eyes')],['hands',tr('اليدين','Hands')],['chest',tr('الصدر','Chest')],['head',tr('الرأس','Head')],['blood',tr('تحليل الدم','Blood test')]];
 let lab=null,causeBag=[],reports=0,tableName=NAMES[0];
 
 function drawLab(now){const c=$('lv'),g=c.getContext('2d'),t=now/1000,L=lab,id=L.cs.id,fx=L.fx&&clockNow()<L.fx.end?L.fx.type:'',sh=fx?(Math.random()-.5)*10:0;
@@ -615,64 +625,64 @@ else if(view==='head'){lab.fx={type:'eyes',end:end(900)};say3d(any(whispers),1.6
 else if(view==='hands'){lab.fx={type:'hand',end:end(1600)};sfx.knock();buzz(250);if(bad)say3d(bank.scrape,1,0,1.2)}
 else if(view==='chest'){lab.fx={type:'chest',end:end(5000)};for(let i=0;i<6;i++)hit('thud',1.6,0,1,i*.62);if(bad)say3d(any(breaths),1.5,0,.8,0,false,1.5)}
 else{say3d(any(whispers),1.4,0,.8);if(bad){lab.fx={type:'dark',end:end(1500)};say3d(any(screams),.8,0,.8,2000)}else sfx.knock()}}
-function labUI(){const L=lab;$('labname').textContent=`تحليل شرعي: ${L.name}`;const tools=$('tools2');tools.innerHTML='';
+function labUI(){const L=lab;$('labname').textContent=tr(`تحليل شرعي: ${L.name}`,`Autopsy: ${L.name}`);const tools=$('tools2');tools.innerHTML='';
 for(const[k,n]of EXAMS){const b=document.createElement('button');b.textContent=(L.done[k]?'✓ ':'')+n;b.className=L.view===k?'sel':'';b.onclick=()=>{if(lab!==L)return;L.view=k;const fresh=!L.done[k];L.done[k]=true;sfx.beep();hit('scrape',.15,0,1.8);
 if(fresh&&L.frights.includes(Object.keys(L.done).length))fright(k);labUI()};tools.appendChild(b)}
-const notes=EXAMS.filter(([k])=>L.done[k]);$('finding').innerHTML=notes.length?notes.map(([k,n])=>`<div class="${k===L.view?'now':''}"><b>${n}:</b> ${L.cs[k]}</div>`).join(''):'اختر فحصاً. كل نتيجة بتتسجّل بدفترك.';
-const n=Object.keys(L.done).length;$('report').disabled=n<3;$('report').textContent=n<3?`افحص ${3-n} كمان`:'اكتب التقرير'}
+const notes=EXAMS.filter(([k])=>L.done[k]);$('finding').innerHTML=notes.length?notes.map(([k,n])=>`<div class="${k===L.view?'now':''}"><b>${n}:</b> ${L.cs[k]}</div>`).join(''):tr('اختر فحصاً. كل نتيجة بتتسجّل بدفترك.','Pick an exam. Every result goes into your notebook.');
+const n=Object.keys(L.done).length;$('report').disabled=n<3;$('report').textContent=n<3?tr(`افحص ${3-n} كمان`,`${3-n} more exams`):tr('اكتب التقرير','Write report')}
 function examine(alive){const id=run;if(!causeBag.length)causeBag=shuffle(CAUSES);const cs=alive?ALIVE:causeBag.pop();
 return new Promise(res=>{lab={cs,name:tableName,view:null,done:{},fx:null,frights:alive?[1,2,3,4,5]:night===1?[3]:night===2?[2,4]:[1,3,4]};state='lab';$('causes').style.display='none';$('labmain').style.display='flex';labUI();show('lab');
 $('report').onclick=()=>{if(id!==run)return;$('labmain').style.display='none';$('causes').style.display='flex';const box=$('clist');box.innerHTML='';
 for(const c of(night===3?CAUSES.concat(ALIVE):CAUSES)){const b=document.createElement('button');b.textContent=c.n;b.onclick=()=>{if(id!==run)return;const ok=c.id===cs.id;lab=null;play();res(ok)};box.appendChild(b)}};
 $('cback').onclick=()=>{$('causes').style.display='none';$('labmain').style.display='flex'}})}
-async function autopsy(alive){const recs=register.filter(r=>!r.empty);tableName=any(recs).name;goal('وصلت جثة محتاجة تقرير سبب الوفاة. روح لغرفة التحضير.');sfx.doorbell();await spot(36,11,'افحص الجثة',2.6);goal('');
+async function autopsy(alive){const recs=register.filter(r=>!r.empty);tableName=any(recs).name;goal(tr('وصلت جثة محتاجة تقرير سبب الوفاة. روح لغرفة التحضير.','A body needs a cause-of-death report. Go to the prep room.'));sfx.doorbell();await spot(36,11,tr('افحص الجثة','Examine the body'),2.6);goal('');
 const ok=await examine(alive);
-if(ok&&alive){await talk('المسجّل','<b style="color:#f55">كتبت: «لسا عايش». ...والجثة قعدت عالطاولة.</b>',['اهرب!']);reports++;allReports++;await hunt()}
-else if(ok){reports++;allReports++;sfx.pick();say('التقرير صحيح. تسجّل بالملف.',4)}
-else{await strike(alive?'كتبت إنه ميت وهو عم يتنفس!':'سبب الوفاة غلط! العيلة رح تدفنه بتقرير مزوّر. ارجع للعلامات.')}}
+if(ok&&alive){await talk(tr('المسجّل','Recorder'),tr('<b style="color:#f55">كتبت: «لسا عايش». ...والجثة قعدت عالطاولة.</b>','<b style="color:#f55">You wrote: "Still alive". ...and the body sat up on the table.</b>'),[tr('اهرب!','Run!')]);reports++;allReports++;await hunt()}
+else if(ok){reports++;allReports++;sfx.pick();say(tr('التقرير صحيح. تسجّل بالملف.','Correct report. Filed.'),4)}
+else{await strike(alive?tr('كتبت إنه ميت وهو عم يتنفس!','You wrote he is dead while he was breathing!'):tr('سبب الوفاة غلط! العيلة رح تدفنه بتقرير مزوّر. ارجع للعلامات.','Wrong cause of death! The family will bury him with a false report. Look at the signs again.'))}}
 /* ---- unannounced moments between tasks ---- */
 let allReports=0,allMistakes=0,nightsPlayed=0;
 function ambient(){const R=rint(night===1?3:6),yaw=P.yaw,bx=-Math.sin(yaw),bz=Math.cos(yaw),pan=Math.random()<.5?-1:1;
 if(R===0){for(let i=0;i<5;i++)bank.step&&say3d(any(bank.step),.35+i*.3,pan*.5,.75,0,false,i*.5);buzz(60)}                 /* footsteps closing in from behind */
-else if(R===1){cat.hiss=4;catHiss();if(Math.hypot(P.x-cat.x,P.z-cat.z)>8)say('مشمش عم يفحّ على الفاضي...',3)}
+else if(R===1){cat.hiss=4;catHiss();if(Math.hypot(P.x-cat.x,P.z-cat.z)>8)say(tr('مشمش عم يفحّ على الفاضي...','Mishmish is hissing at nothing...'),3)}
 else if(R===2)sfx.knock();
 else if(R===3){for(let m=12;m>=4;m--){const x=P.x-bx*m,z=P.z-bz*m;if(!solid(...cell(x,z))&&sees(P.x,P.z,x,z)){apparition={x,z,yaw:Math.atan2(P.x-x,P.z-z),t:.8};tone('sawtooth',1300,2000,.6,.12);sfx.bang(0);return}}sfx.knock()}
 else if(R===4){black=.25;setTimeout(()=>black=.25,550);setTimeout(()=>{black=1.2;say3d(any(whispers),1.5,pan,.75)},1100)}
-else{sfx.ring();say('التلفون رنّ مرة وسكت.',2.5)}}
-function grade(){const g=allMistakes===0?'طبيب شرعي أسطوري':allMistakes<=2?'طبيب شرعي محترف':allMistakes<=5?'دكتور تحت التمرين':'نجيت بالحظ';
+else{sfx.ring();say(tr('التلفون رنّ مرة وسكت.','The phone rang once and stopped.'),2.5)}}
+function grade(){const g=allMistakes===0?tr('طبيب شرعي أسطوري','Legendary examiner'):allMistakes<=2?tr('طبيب شرعي محترف','Expert examiner'):allMistakes<=5?tr('دكتور تحت التمرين','Doctor in training'):tr('نجيت بالحظ','Survived by luck');
 let best=null;try{best=JSON.parse(localStorage.getItem('mortuary-best'));if(!best||allMistakes<best.m)localStorage.setItem('mortuary-best',JSON.stringify({m:allMistakes,g}))}catch(e){}
-return `<br><br>تقارير صحيحة: ${allReports} — أغلاط: ${allMistakes}<br>تقييمك: <b style="color:#fc8;font-size:22px">${g}</b>`}
+return tr(`<br><br>تقارير صحيحة: ${allReports} — أغلاط: ${allMistakes}<br>تقييمك: <b style="color:#fc8;font-size:22px">${g}</b>`,`<br><br>Correct reports: ${allReports} — Mistakes: ${allMistakes}<br>Your rating: <b style="color:#fc8;font-size:22px">${g}</b>`)}
 async function tutorial(){visitor=Object.assign({},OWNER,{x:22.5,z:19.5,yaw:Math.PI,walk:0});P.x=22.5;P.z=13;P.yaw=Math.PI;
-if(await boss('أهلين دكتور. أنا أبو سالم، صاحب المشرحة. من الليلة إنت الطبيب الشرعي بالشيفت الليلي، ثلاث ليالي. تعال فرجيك.',['فرجيني','بعرف الشغل (تخطّي)'])){visitor=null;return}
-goal('الحق أبو سالم لطاولة الاستقبال.');visitor.x=22.5;visitor.z=21;await spot(22.5,22.5,'اسمع أبو سالم',2.6);
-await boss('هون الاستقبال. بيجوا ناس بدهم يودّعوا ميتهم قبل الدفن. بتسألهم، وبتطابق مع السجل، وبتقرر: بتسمح أو بترفض.');openBook();await until(()=>state!=='book');
-await boss('هاد السجل: رقم البراد، اسم الميت، وأسماء أهله. بتفتحه من زر «السجل» أي وقت.');
-goal('الحق أبو سالم لصالة البرادات.');await walkVisitor([22.5,21],[22.5,8]);visitor.yaw=0;await spot(22.5,8,'اسمع أبو سالم',3);
-await boss('هدول البرادات. خمسة فوق من ١ لـ٥، وخمسة تحت من ٦ لـ١٠. جرّب افتح رقم ٢.');goal('جرّب: افتح براد ٢');while(await chooseDrawer()!==2){say('قلتلك اتنين.',2);drawer=null}await wait(1.5);drawer=null;sfx.bang(0);
-await boss('منيح. غرفة التحضير عالشرق وفيها قاطع الكهربا، ومكتبي عالغرب وفيه التلفون. وإذا شي صار... الخزائن الحديد بتساع واحد.');
-await boss('هلق اسمعني منيح. <b style="color:#f55">مو كل يلي بيدق الباب بني آدم.</b> هاي القواعد:'+rulesHtml(),['فهمت']);
-await boss('وشغلك الأساسي: التقرير الشرعي. الجثة بتنحط عالطاولة، بتفحص الوجه واليدين والصدر والراس والدم، وبتكتب سبب الوفاة. التقرير الغلط بينحسب عليك.');await boss('وكل ليلة بتكنّس قدّام الباب. المكنسة جنب المدخل... ولا تطوّل برّا.');await boss('وهاد القط <b>مشمش</b>. القطط بتحس... إذا نفش شعره، دقق بالزائر منيح. بس لا تعتمد عليه لحاله.');await boss('بمكتبي في راديو وغلاية شاي وتخت. وإذا انقطعت الكهربا، مصباحك بيشتغل.');await boss('القواعد محفوظة بزر «القواعد». أنا بمشي. برجعلك آخر الشيفت.');goal('');await walkVisitor([22.5,8],[22.5,19.5]);await walkVisitor([22.5,19.5],DOOR);visitor=null;sfx.bang(0)}
+if(await boss(tr('أهلين دكتور. أنا أبو سالم، صاحب المشرحة. من الليلة إنت الطبيب الشرعي بالشيفت الليلي، ثلاث ليالي. تعال فرجيك.','Welcome, doctor. I am Abu Salem, I own this morgue. From tonight you are the night-shift examiner, three nights. Come, I\'ll show you.'),[tr('فرجيني','Show me'),tr('بعرف الشغل (تخطّي)','I know the job (skip)')])){visitor=null;return}
+goal(tr('الحق أبو سالم لطاولة الاستقبال.','Follow Abu Salem to the reception desk.'));visitor.x=22.5;visitor.z=21;await spot(22.5,22.5,tr('اسمع أبو سالم','Listen to Abu Salem'),2.6);
+await boss(tr('هون الاستقبال. بيجوا ناس بدهم يودّعوا ميتهم قبل الدفن. بتسألهم، وبتطابق مع السجل، وبتقرر: بتسمح أو بترفض.','This is reception. People come to say goodbye before the burial. You question them, compare with the records, and decide: let in or refuse.'));openBook();await until(()=>state!=='book');
+await boss(tr('هاد السجل: رقم البراد، اسم الميت، وأسماء أهله. بتفتحه من زر «السجل» أي وقت.','These are the records: fridge number, name of the dead, and family names. Open them any time with the "Records" button.'));
+goal(tr('الحق أبو سالم لصالة البرادات.','Follow Abu Salem to the fridge hall.'));await walkVisitor([22.5,21],[22.5,8]);visitor.yaw=0;await spot(22.5,8,tr('اسمع أبو سالم','Listen to Abu Salem'),3);
+await boss(tr('هدول البرادات. خمسة فوق من ١ لـ٥، وخمسة تحت من ٦ لـ١٠. جرّب افتح رقم ٢.','These are the fridges. Five on top, 1 to 5, five below, 6 to 10. Try opening number 2.'));goal(tr('جرّب: افتح براد ٢','Try it: open fridge 2'));while(await chooseDrawer()!==2){say(tr('قلتلك اتنين.','I said two.'),2);drawer=null}await wait(1.5);drawer=null;sfx.bang(0);
+await boss(tr('منيح. غرفة التحضير عالشرق وفيها قاطع الكهربا، ومكتبي عالغرب وفيه التلفون. وإذا شي صار... الخزائن الحديد بتساع واحد.','Good. The prep room is east, the breaker is there. My office is west, with the phone. And if something happens... the steel lockers fit one person.'));
+await boss(tr('هلق اسمعني منيح. <b style="color:#f55">مو كل يلي بيدق الباب بني آدم.</b> هاي القواعد:','Now listen well. <b style="color:#f55">Not everyone who knocks is human.</b> These are the rules:')+rulesHtml(),[tr('فهمت','Understood')]);
+await boss(tr('وشغلك الأساسي: التقرير الشرعي. الجثة بتنحط عالطاولة، بتفحص الوجه واليدين والصدر والراس والدم، وبتكتب سبب الوفاة. التقرير الغلط بينحسب عليك.','Your main job is the autopsy report. The body goes on the table, you examine face, hands, chest, head and blood, then write the cause of death. A wrong report counts against you.'));await boss(tr('وكل ليلة بتكنّس قدّام الباب. المكنسة جنب المدخل... ولا تطوّل برّا.','And every night you sweep in front of the door. The broom is by the entrance... do not stay out long.'));await boss(tr('وهاد القط <b>مشمش</b>. القطط بتحس... إذا نفش شعره، دقق بالزائر منيح. بس لا تعتمد عليه لحاله.','This cat is <b>Mishmish</b>. Cats sense things... if he bristles, check the visitor carefully. But do not rely on him alone.'));await boss(tr('بمكتبي في راديو وغلاية شاي وتخت. وإذا انقطعت الكهربا، مصباحك بيشتغل.','My office has a radio, a kettle and a bed. If the power cuts, your flashlight works.'));await boss(tr('القواعد محفوظة بزر «القواعد». أنا بمشي. برجعلك آخر الشيفت.','The rules are under the "Rules" button. I am leaving. I will be back at the end of the shift.'));goal('');await walkVisitor([22.5,8],[22.5,19.5]);await walkVisitor([22.5,19.5],DOOR);visitor=null;sfx.bang(0)}
 
 const clockName=(i,n)=>{const m=Math.round(i/n*360);return `${String(Math.floor(m/60)||12).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
 let hour='12:00';
 async function story(first){for(night=first;night<=3;night++){save2(night);register=makeRegister();seen=[];strikes=0;reports=0;hour='12:00';drawer=null;visitor=null;M=null;power=true;
 if(night>first){P.x=6.4;P.z=12.5;P.yaw=Math.PI/2}else{P.x=22.5;P.z=20;P.yaw=Math.PI}P.hid=null;cat.x=cat.tx=19.5;cat.z=cat.tz=22;cat.hiss=0;
-await talk(`الليلة ${['الأولى','الثانية','الثالثة'][night-1]}`,['الساعة ١٢. المطر برّا، والبرادات عم تأزّ.','رجعت لليلة الثانية. في ريحة ما كانت مبارح.','آخر ليلة. الجيران ما عم يفتحوا شبابيكهم.'][night-1]);
+await talk(tr(`الليلة ${['الأولى','الثانية','الثالثة'][night-1]}`,`Night ${night}`),[tr('الساعة ١٢. المطر برّا، والبرادات عم تأزّ.','Midnight. Rain outside, the fridges are humming.'),tr('رجعت لليلة الثانية. في ريحة ما كانت مبارح.','You are back for the second night. There is a smell that was not there yesterday.'),tr('آخر ليلة. الجيران ما عم يفتحوا شبابيكهم.','Last night. The neighbours will not open their windows.')][night-1]);
 if(night===1&&!retried)await tutorial();
 const plan=PLAN[night];for(let i=0;i<plan.length;i++){hour=clockName(i,plan.length);goal('');await events(EVENTS[night][i]||[]);await wait(14+rint(10));
 let k=plan[i];if(k==='VIS')k=any(VIS);if(k==='DOC')k=any(DOC);if(k==='twice'&&!seen.length)k='stranger';
-if(k==='boss'){const v=Object.assign(makeVisitor('boss'),OWNER,{anom:'noblink',name:'أبو سالم',how:'أنا صاحب المشرحة يا ابني، خلّصت بكير. دخّلني.'});await serve(v,'خلص الشيفت تبعك. افتحلي الباب.')}else await serve(makeVisitor(k||null));
+if(k==='boss'){const v=Object.assign(makeVisitor('boss'),OWNER,{anom:'noblink',name:tr('أبو سالم','Abu Salem'),how:tr('أنا صاحب المشرحة يا ابني، خلّصت بكير. دخّلني.','I own this place, son, I finished early. Let me in.')});await serve(v,tr('خلص الشيفت تبعك. افتحلي الباب.','Your shift is over. Open the door for me.'))}else await serve(makeVisitor(k||null));
 drawer=null;visitor=null;
 if(night>1&&i%2===1){const a=any([[7.5*3,19.5],[4,19.5],[40,19.5],[22.5,11]]);apparition={x:a[0],z:a[1],yaw:Math.atan2(P.x-a[0],P.z-a[1]),t:2};sfx.whisper(Math.random()<.5?-1:1)}}
 await events(EVENTS[night][plan.length]||[]);hour='06:00';
-if(night<3){await wait(3);await talk('تقرير الليلة '+night,`استقبلت ${PLAN[night].length} زوّار.<br>تقارير شرعية صحيحة: ${reports}<br>أغلاطك: ${strikes}<br>أجرتك: ${Math.max(0,PLAN[night].length*5000-strikes*7000).toLocaleString('en')} ليرة`);await sleep()}}
-night=3;goal('الساعة قرّبت ستة... وشي عم يطلع من البراد سبعة.');await wait(3);drawer={n:7,t:clock};sfx.drawer();black=2;await wait(2);await hunt();
-drawer=null;hour='06:00';await wait(4);goal('حدا فتح الباب. روح للاستقبال.');visitor=Object.assign({},OWNER,{x:DOOR[0],z:DOOR[1],yaw:Math.PI,walk:0});sfx.doorbell();await walkVisitor(DOOR,DESK);visitor.yaw=Math.PI;
-await spot(22.5,23,'احكي مع أبو سالم',2.8);await boss('طلع الضو يا ابني. شايفك لسا عايش... ما شاء الله.');await boss('<b style="font-size:24px">خلص الشيفت تبعك.</b>',['...أخيراً']);save2(1);finish(true)}
+if(night<3){await wait(3);await talk(tr('تقرير الليلة ','Night report ')+night,tr(`استقبلت ${PLAN[night].length} زوّار.<br>تقارير شرعية صحيحة: ${reports}<br>أغلاطك: ${strikes}<br>أجرتك: ${Math.max(0,PLAN[night].length*5000-strikes*7000).toLocaleString('en')} ليرة`,`Visitors received: ${PLAN[night].length}<br>Correct reports: ${reports}<br>Mistakes: ${strikes}<br>Your pay: ${Math.max(0,PLAN[night].length*5000-strikes*7000).toLocaleString('en')} lira`));await sleep()}}
+night=3;goal(tr('الساعة قرّبت ستة... وشي عم يطلع من البراد سبعة.','It is almost six... something is coming out of fridge seven.'));await wait(3);drawer={n:7,t:clock};sfx.drawer();black=2;await wait(2);await hunt();
+drawer=null;hour='06:00';await wait(4);goal(tr('حدا فتح الباب. روح للاستقبال.','Someone opened the door. Go to reception.'));visitor=Object.assign({},OWNER,{x:DOOR[0],z:DOOR[1],yaw:Math.PI,walk:0});sfx.doorbell();await walkVisitor(DOOR,DESK);visitor.yaw=Math.PI;
+await spot(22.5,23,tr('احكي مع أبو سالم','Talk to Abu Salem'),2.8);await boss(tr('طلع الضو يا ابني. شايفك لسا عايش... ما شاء الله.','The sun is up, son. I see you are still alive... well done.'));await boss(tr('<b style="font-size:24px">خلص الشيفت تبعك.</b>','<b style="font-size:24px">Your shift is over.</b>'),[tr('...أخيراً','...finally')]);save2(1);finish(true)}
 const save2=n=>{try{localStorage.setItem('mortuary-night',n)}catch(e){}};
 const saved=()=>{try{return +localStorage.getItem('mortuary-night')||1}catch(e){return 1}};
-function finish(win){state='end';$('scare').style.display='none';$('retry').style.display=win?'none':'';$('endh').textContent=win?'خلص الشيفت':'صرت واحد منهم';
-$('endp').textContent=win?'ثلاث ليالي وأنت عايش. وأنت طالع، سمعت دقّة خفيفة من البراد سبعة... باسمك.':'بكرا رح يجي حدا يودّعك قبل الدفن.';if(win)$('endp').innerHTML+=grade();show('end')}
+function finish(win){state='end';$('scare').style.display='none';$('retry').style.display=win?'none':'';$('endh').textContent=win?tr('خلص الشيفت','SHIFT OVER'):tr('صرت واحد منهم','YOU ARE ONE OF THEM');
+$('endp').textContent=win?tr('ثلاث ليالي وأنت عايش. وأنت طالع، سمعت دقّة خفيفة من البراد سبعة... باسمك.','Three nights and you are alive. On your way out, you heard a soft knock from fridge seven... calling your name.'):tr('بكرا رح يجي حدا يودّعك قبل الدفن.','Tomorrow someone will come to say goodbye to you before the burial.');if(win)$('endp').innerHTML+=grade();show('end')}
 function reset(){allReports=allMistakes=0;lab=null;causeBag=[];hush();doorShut=false;litter=[];broom=false;herBag=[];$('fade').style.opacity=0;radio=false;teaT=radioT=0;run++;timers=[];spots=[];clock=0;stepT=0;black=flashT=pulse=0;apparition=null;M=null;visitor=null;drawer=null;power=true;strikes=0;D=DIFF[O.diff];$('flash').style.display='none';$('msg').textContent='';
 P={x:22.5,z:19.5,yaw:Math.PI,pitch:0,lamp:true,stam:100,hid:null,noise:0}}
 function begin(n){audio();reset();play();story(n).catch(e=>{if(e!==Dead)console.error(e)})}
@@ -683,10 +693,10 @@ function sees(x0,z0,x1,z1){const n=Math.ceil(Math.hypot(x1-x0,z1-z0)/.4);for(let
 const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
 function path(from,to){const key=c=>c[1]*W+c[0],prev=new Map([[key(from),null]]),q=[from];while(q.length){const c=q.shift();if(c[0]===to[0]&&c[1]===to[1]){const out=[];for(let n=c;n&&key(n)!==key(from);n=prev.get(key(n)))out.unshift(n);return out}
 for(const[dx,dz]of DIRS){const n=[c[0]+dx,c[1]+dz];if(!solid(...n)&&!prev.has(key(n))){prev.set(key(n),c);q.push(n)}}}return[]}
-function target(){if(P.hid)return{label:'اخرج من الخزانة',go:()=>{P.hid=null}};
+function target(){if(P.hid)return{label:tr('اخرج من الخزانة','Leave the locker'),go:()=>{P.hid=null}};
 let best=null,bd=99;for(const h of spots){const d=Math.hypot(P.x-h.x,P.z-h.z);if(d<h.r&&d<bd)best=h,bd=d}if(best)return best;
 for(const h of fixed){const q=h.cat?cat:h;if(Math.hypot(P.x-q.x,P.z-q.z)<h.r)return{label:h.label(),go:h.go}}
-for(const l of lockers)if(Math.hypot(P.x-l.x,P.z-l.z)<1.7)return{label:'اختبئ',go:()=>{P.hid=l;P.x=l.cx;P.z=l.cz;P.yaw=Math.atan2(l.cx-l.x,l.z-l.cz);P.pitch=0;sfx.creak(0)}};return null}
+for(const l of lockers)if(Math.hypot(P.x-l.x,P.z-l.z)<1.7)return{label:tr('اختبئ','Hide'),go:()=>{P.hid=l;P.x=l.cx;P.z=l.cz;P.yaw=Math.atan2(l.cx-l.x,l.z-l.cz);P.pitch=0;sfx.creak(0)}};return null}
 function update(dt){clock+=dt;const t=target();$('use').style.display=t?'block':'none';if(t)$('use').textContent=t.label;
 let mx=0,my=0;if(joy){mx=joy.dx;my=joy.dy}mx+=(keys.KeyD?1:0)-(keys.KeyA?1:0);my+=(keys.KeyS?1:0)-(keys.KeyW?1:0);if(keys.ArrowLeft)P.yaw-=2*dt;if(keys.ArrowRight)P.yaw+=2*dt;
 const len=Math.hypot(mx,my);if(len>1){mx/=len;my/=len}const moving=len>.15&&!P.hid,running=moving&&(keys.run||keys.ShiftLeft)&&P.stam>1;P.stam=Math.max(0,Math.min(100,P.stam+(running?(clock<teaT?-8:-20):12)*dt));P.noise=moving?(running?13:4):0;
@@ -704,8 +714,8 @@ if(apparition&&((apparition.t-=dt)<0||Math.hypot(apparition.x-P.x,apparition.z-P
 if(night>1&&!M&&(P.scareT=(P.scareT||20)-dt)<0){P.scareT=30-night*5+rint(15);const R=rint(4),pan=Math.random()<.5?-1:1;if(R===0)say3d(any(breaths),1.5,pan,1);else if(R===1)say3d(any(whispers),1.4,pan,.85);else if(R===2)say3d(any(screams),.45,pan,.9,1500);else{black=1;sfx.bang(pan)}}
 if(!M&&power&&(P.ambT=(P.ambT??45)-dt)<0){P.ambT=38-night*6+rint(20);ambient()}
 $('dread').style.boxShadow=`inset 0 0 ${110+fear*100+pulse*fear*90}px ${30+fear*45+pulse*fear*40}px ${fear>0?`rgb(${40+pulse*fear*90|0},0,0)`:'#000'}`;
-msgT-=dt;if(msgT<0)$('msg').textContent=P.hid?'اثبت...':'';
-$('info').innerHTML=`الليلة ${night}/3 — ${hour}${D.strikes<99?`<br>الأغلاط: ${strikes}/${D.strikes}`:''}<br><span style="color:#fc8">${objective}</span>`;
+msgT-=dt;if(msgT<0)$('msg').textContent=P.hid?tr('اثبت...','Stay still...'):'';
+$('info').innerHTML=`${tr('الليلة','Night')} ${night}/3 — ${hour}${D.strikes<99?`<br>${tr('الأغلاط','Mistakes')}: ${strikes}/${D.strikes}`:''}<br><span style="color:#fc8">${objective}</span>`;
 for(const q of timers.slice())if(q.id===run&&q.f()){timers.splice(timers.indexOf(q),1);q.res()}}
 function makeFace(gross){const c=document.createElement('canvas');c.width=c.height=1400;const g=c.getContext('2d'),R=Math.random;g.translate(700,700);
 const blob=(x,y,rx,ry,col,rot)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,rot||0,0,7);g.fill()};
@@ -777,9 +787,9 @@ $('run').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);keys.run=true
 $('lamp').onpointerdown=lampT;$('use').onclick=use;
 addEventListener('keydown',e=>{keys[e.code]=true;if(state==='play'){if(e.code==='KeyE')use();if(e.code==='KeyF')lampT()}});addEventListener('keyup',e=>keys[e.code]=false);
 for(let n=1;n<=10;n++){const b=document.createElement('button');b.textContent=n;$('dgrid').appendChild(b)}
-let back='menu';const openOpts=from=>{back=from;show('opts')};$('optb').onclick=()=>openOpts('menu');$('optp').onclick=()=>openOpts('paused');$('optx').onclick=()=>show(back);
+let back='menu';const openOpts=from=>{back=from;$('langrow').hidden=from!=='menu';show('opts')};$('optb').onclick=()=>openOpts('menu');$('optp').onclick=()=>openOpts('paused');$('optx').onclick=$('optX').onclick=()=>show(back);
 let startAt=1;const ask=n=>{startAt=n;show('warn')};
-const menu=()=>{run++;timers=[];spots=[];state='menu';ac&&ac.suspend();$('cont').style.display=saved()>1?'':'none';$('cont').textContent=`متابعة: الليلة ${saved()}`;show('menu')};
+const menu=()=>{run++;timers=[];spots=[];state='menu';ac&&ac.suspend();$('cont').style.display=saved()>1?'':'none';$('cont').textContent=tr(`متابعة: الليلة ${saved()}`,`Continue: night ${saved()}`);show('menu')};
 $('start').onclick=()=>ask(1);$('cont').onclick=()=>ask(saved());$('warnx').onclick=()=>show('menu');$('quit').onclick=menu;$('again').onclick=menu;$('retry').onclick=()=>{retried=true;begin(night)};
 $('warnok').onclick=()=>{retried=false;begin(startAt);const d=document.documentElement;d.requestFullscreen&&d.requestFullscreen().then(()=>screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})};
 $('resume').onclick=()=>{ac&&ac.resume();play()};$('bookb').onclick=openBook;
@@ -788,4 +798,10 @@ const pause=()=>{hush();if(state==='play'){state='pause';show('paused');ac&&ac.s
 let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play')update(dt);if(face&&state==='talk')portrait($('face').getContext('2d'),face,now/1000);if(state==='lab'&&lab){if(!lab.view){const g=$('lv').getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle='#1c2224';g.fillRect(0,0,600,600)}else if(lab.fx&&lab.fx.type==='dark'&&performance.now()<lab.fx.end){const g=$('lv').getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,600,600);g.fillStyle='#d22';for(const x of[250,350]){g.beginPath();g.arc(x,280,7,0,7);g.fill()}}else drawLab(now)}if(state!=='scare')render(now);requestAnimationFrame(loop)}
 addEventListener('resize',fit);fit();reset();menu();requestAnimationFrame(loop);
 window.G={caught,get lab(){return lab},get s(){return{state,P,M,night,strikes,visitor,spots,register,drawer,clock}},use,target,begin,tick(s){for(let i=0;i<s*20;i++)if(state==='play')update(.05)}};
+if(EN){document.documentElement.lang='en';document.documentElement.dir='ltr';document.title='Mortuary Shift';
+for(const[q,h]of Object.entries({'#menu h1':'Mortuary Shift','#menu p':'You are the forensic doctor for three nights. Find causes of death and receive the mourners...<br><b style="color:#f55">Not all of them are people.</b>','#menu p+div+p,#menu p:nth-of-type(2)':'Headphones, phone sideways. Left side walks, right side looks.','#start':'New game','#optb':'Options','#warn h1':'Warning','#warn p':'Sudden loud screams, gory and frightening scenes, death, corpses and flashing lights.<br>Do not turn headphones all the way up. Not for children or the faint-hearted.','#warnok':'I understand, enter','#warnx':'Back','#opts > p':'Options','#optx':'Done','#book > p':'Morgue records','#bookx':'Close','#rules > p':'Abu Salem\'s rules','#rulesx':'Close','#causes > p':'What was the cause of death?','#cback':'Back to exams','#report':'Write report','#drawers > p':'Which fridge do you open?','#paused h1':'Paused','#resume':'Resume','#optp':'Options','#quit':'Main menu','#retry':'Retry this night','#again':'Main menu','#run':'Run','#lamp':'Light','#bookb':'Records','#rulesb':'Rules'}))for(const e of document.querySelectorAll(q))e.innerHTML=h;
+const c=['Fridge','Dead','Family'];document.querySelectorAll('#book th td,#book thead td').forEach((e,i)=>e.textContent=c[i])}
+/* splash */
+if(EN)$('credit').innerHTML='Created by <b>Karam Al-Ani</b>',$('loadt').textContent='Loading...',$('splash').querySelector('h1').textContent='Mortuary Shift';
+setTimeout(()=>{$('splash').classList.add('gone');setTimeout(()=>$('splash').remove(),500)},3000);
 </script></body></html>

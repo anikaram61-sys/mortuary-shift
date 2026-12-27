@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) ready = tts.setLanguage(new Locale("ar")) >= 0;
+            ready = status == TextToSpeech.SUCCESS;
         });
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
@@ -35,8 +35,8 @@ public class MainActivity extends Activity {
 
     private class Voice {
         @JavascriptInterface
-        public void speak(String text, float pitch, float rate, float volume) {
-            if (!ready) return;
+        public void speak(String text, float pitch, float rate, float volume, String lang) {
+            if (!ready || tts.setLanguage(new Locale(lang)) < 0) return;
             tts.setPitch(pitch);
             tts.setSpeechRate(rate);
             Bundle b = new Bundle();
